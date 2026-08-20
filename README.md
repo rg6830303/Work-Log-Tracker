@@ -1,0 +1,201 @@
+# Work Log Tracker
+
+A job log for people who bill by the hour and get paid late. Log the date,
+the customer, the hours, what you charged, where it was and what you did —
+the app keeps the running totals and, above all, keeps **unpaid work in
+your face until it is paid**.
+
+Built as a Next.js app on a Supabase Postgres database, ready to deploy on
+Vercel.
+
+---
+
+## What it does
+
+**Every job you log carries**
+
+| Field | Notes |
+| --- | --- |
+| Date of work | Plain calendar date — no timezone weirdness |
+| Customer | Type a name; existing customers are matched, new ones created |
+| Hours | Accepts `7.5`, `7:30`, `7h 30m`, `45m` |
+| Amount charged | Accepts `450` or `$1,250.00` |
+| Paid / unpaid | With the date it was paid |
+| Job address | Where the work happened |
+| Description | What you actually did |
+
+**Totals it works out for you**
+
+- Hours logged, money billed, money collected, money still owed
+- Average hours per job and average dollars-per-hour (billed ÷ hours)
+- Per-customer lifetime totals and current balance
+- Everything recalculates against whatever filters you have applied, so
+  any slice of the log gets its own maths
+
+**Getting paid**
+
+- Unpaid jobs float to the top of every list by default (toggleable)
+- A dedicated **Money owed** screen groups outstanding work by customer,
+  biggest debt first, with phone and email right there
+- Debt is aged into under-30 / 30–59 / 60–89 / 90+ day buckets
+- Jobs older than 30 days and still unpaid get an age flag
+- **Settle up** marks everything outstanding for one customer as paid
+
+**Organisation**
+
+- Weekly, monthly and yearly reports with a billed-vs-collected split bar
+- Filter by search text, paid status, customer, named date range or exact
+  dates
+- Sort by job date, customer name, amount, hours or entry order, in either
+  direction — click a column header or use the dropdown
+
+---
+
+## Deploying it
+
+You need two free accounts: [Supabase](https://supabase.com) for the
+database and [Vercel](https://vercel.com) for the hosting.
+
+### 1. Create the Supabase project
+
+1. Supabase → **New project**. Pick a region near you and save the
+   database password somewhere.
+2. Wait for it to finish provisioning (a minute or two).
+
+### 2. Run the schema
+
+1. In your project, open **SQL Editor → New query**.
+2. Paste the entire contents of [`supabase/schema.sql`](supabase/schema.sql)
+   and hit **Run**.
+
+That creates the `customers` and `jobs` tables, their indexes, the
+`updated_at` and `paid_date` triggers, and the row-level security policies
+that keep your log private to your account. It is safe to re-run.
+
+### 3. Grab your API credentials
+
+**Project Settings → API**, and copy:
+
+- **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
+- **anon public** key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+
+The anon key is meant to be public — row-level security, not key secrecy,
+is what protects your data. Never put the `service_role` key in this app.
+
+### 4. Deploy to Vercel
+
+1. Vercel → **Add New → Project**, and import this repository.
+2. Leave the framework preset as **Next.js**; the defaults are correct.
+3. Under **Environment Variables**, add both values from step 3.
+4. **Deploy**.
+
+Until those two variables are set, the app boots and shows a setup screen
+rather than crashing — so a deploy before step 3 is harmless. After adding
+them, redeploy.
+
+### 5. Point Supabase auth at your domain
+
+**Authentication → URL Configuration**:
+
+- **Site URL** → your Vercel domain, e.g. `https://your-app.vercel.app`
+- **Redirect URLs** → add `https://your-app.vercel.app/auth/callback`
+
+Without this, confirmation emails link back to `localhost`.
+
+### 6. Sign up
+
+Open the deployed URL and create an account. By default Supabase sends a
+confirmation email; click the link, then sign in.
+
+*Want to skip that?* **Authentication → Providers → Email** → turn off
+**Confirm email**. Fine for a single-user tool, and it means you can sign
+in immediately.
+
+### 7. Optional: sample data
+
+To see the screens populated before you have logged anything real, run
+[`supabase/seed.sql`](supabase/seed.sql) in the SQL Editor *after* signing
+up. It attaches a handful of jobs to your account. Delete them whenever.
+
+---
+
+## Running it locally
+
+```bash
+npm install
+cp .env.example .env.local     # then fill in your Supabase URL and anon key
+npm run dev
+```
+
+Open http://localhost:3000. Add `http://localhost:3000/auth/callback` to
+your Supabase redirect URLs if you want email confirmation to work locally.
+
+Other scripts:
+
+```bash
+npm run build      # production build
+npm run typecheck  # tsc --noEmit
+npm run lint       # next lint
+```
+
+---
+
+## How it is put together
+
+```
+src/
+├── app/
+│   ├── (app)/              Signed-in pages — dashboard, jobs, owed, reports, customers
+│   ├── actions/            Server actions: create/update/delete jobs and customers
+│   ├── auth/               OAuth-code callback and sign-out routes
+│   └── login/              Sign in / sign up
+├── components/             UI — job table, filter bar, forms, nav, primitives
+└── lib/
+    ├── dates.ts            Calendar-date maths (weeks, months, years, ageing)
+    ├── stats.ts            Every total, average and balance in the app
+    ├── queries.ts          Server-side reads from Supabase
+    ├── parse.ts            Lenient hours/money input parsing
+    └── supabase/           Browser, server and middleware clients
+supabase/
+├── schema.sql              Tables, indexes, triggers, RLS policies
+└── seed.sql                Optional sample data
+```
+
+A few decisions worth knowing about:
+
+**One source of truth for numbers.** Every figure on every screen comes out
+of `src/lib/stats.ts`. The dashboard, the reports table and a customer's
+page cannot drift apart, because they call the same `summarize()`.
+
+**Dates are strings, not timestamps.** Job dates are Postgres `date`
+values, handled in the app as `YYYY-MM-DD` strings and only ever turned
+into `Date` objects with local components. A job worked on the 4th stays on
+the 4th no matter what timezone the browser is in.
+
+**Filtering in Postgres, ordering in the app.** Filters (status, customer,
+date range, search) run as SQL. The final ordering is applied in the app so
+that "unpaid first" and sorting by customer name stay correct across the
+whole result set, not just the page you are looking at. A single view pulls
+at most 2,000 matching rows; past that the UI tells you to narrow the date
+range.
+
+**Row-level security does the access control.** Both tables carry a
+`user_id` and a policy of `auth.uid() = user_id`. Even holding the anon key,
+nobody can read or write another account's rows.
+
+**The forms work without JavaScript.** The filter bar is a plain GET form
+and the paid/unpaid toggles are real form posts to server actions. The
+client-side handlers only save a click.
+
+---
+
+## Things you might want to add later
+
+The schema leaves room for these without a migration headache:
+
+- **Partial payments** — add an `amount_paid numeric` to `jobs` and treat
+  `paid` as `amount_paid >= amount`
+- **Expenses / materials** — a second table keyed to `jobs.id`
+- **Invoices** — group jobs by customer and date range and render a PDF
+- **Mileage or a default hourly rate per customer** — extra columns on
+  `customers`

@@ -53,7 +53,7 @@ export function JobsTable({
                 {headerCell("Amount", "amount", sortLinks, activeSort, activeDir)}
               </th>
               <th className="table-head w-[96px] text-right">Rate</th>
-              <th className="table-head w-[150px] text-right">Actions</th>
+              <th className="table-head w-[184px] text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-row">

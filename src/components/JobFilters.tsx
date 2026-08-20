@@ -170,8 +170,8 @@ export function JobFiltersBar({
           className="input"
           aria-label="Sort direction"
         >
-          <option value="desc">Newest / highest first</option>
-          <option value="asc">Oldest / lowest first</option>
+          <option value="desc">Newest first</option>
+          <option value="asc">Oldest first</option>
         </select>
 
         <button type="submit" className="btn btn-primary">

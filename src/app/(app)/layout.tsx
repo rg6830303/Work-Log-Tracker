@@ -102,8 +102,11 @@ export default async function AppLayout({
       {/* Mobile floating action + tab bar */}
       <Link
         href="/jobs/new"
-        className="fixed bottom-20 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full text-white shadow-lg lg:hidden"
-        style={{ backgroundColor: "rgb(var(--primary))" }}
+        className="fixed bottom-20 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full shadow-lg lg:hidden"
+        style={{
+          backgroundColor: "rgb(var(--primary))",
+          color: "rgb(var(--primary-fg))",
+        }}
         aria-label="Log a job"
       >
         <PlusIcon className="h-6 w-6" />

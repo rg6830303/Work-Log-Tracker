@@ -48,6 +48,10 @@ export function plural(count: number, one: string, many = `${one}s`): string {
 }
 
 export function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).slice(0, 2);
-  return parts.map((p) => p[0]?.toUpperCase() ?? "").join("") || "?";
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter((part) => /^[\p{L}\p{N}]/u.test(part))
+    .slice(0, 2);
+  return parts.map((part) => part[0]!.toUpperCase()).join("") || "?";
 }

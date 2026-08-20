@@ -42,10 +42,15 @@ export function SideNav({ owedCount }: { owedCount: number }) {
           <Link
             key={href}
             href={href}
-            className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
-              active ? "text-white" : "hover:bg-[rgb(var(--surface-2))]"
-            }`}
-            style={active ? { backgroundColor: "rgb(var(--primary))" } : undefined}
+            className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium transition hover:bg-[rgb(var(--surface-2))]"
+            style={
+              active
+                ? {
+                    backgroundColor: "rgb(var(--primary))",
+                    color: "rgb(var(--primary-fg))",
+                  }
+                : undefined
+            }
             aria-current={active ? "page" : undefined}
           >
             <span className="flex items-center gap-3">
@@ -55,7 +60,7 @@ export function SideNav({ owedCount }: { owedCount: number }) {
             {href === "/owed" && owedCount > 0 && (
               <span
                 className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-                  active ? "bg-white/20 text-white" : "chip-unpaid"
+                  active ? "bg-black/15" : "chip-unpaid"
                 }`}
               >
                 {owedCount}
@@ -91,8 +96,11 @@ export function TabBar({ owedCount }: { owedCount: number }) {
             {short}
             {href === "/owed" && owedCount > 0 && (
               <span
-                className="absolute right-[22%] top-1.5 min-w-[16px] rounded-full px-1 text-[10px] font-bold leading-4 text-white"
-                style={{ backgroundColor: "rgb(var(--danger))" }}
+                className="absolute right-[22%] top-1.5 min-w-[16px] rounded-full px-1 text-[10px] font-bold leading-4"
+                style={{
+                  backgroundColor: "rgb(var(--danger))",
+                  color: "rgb(var(--surface))",
+                }}
               >
                 {owedCount}
               </span>

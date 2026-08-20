@@ -41,8 +41,11 @@ export function SetupNotice() {
           {STEPS.map((step, index) => (
             <li key={step.title} className="flex gap-3">
               <span
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-                style={{ backgroundColor: "rgb(var(--primary))" }}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                style={{
+                  backgroundColor: "rgb(var(--primary))",
+                  color: "rgb(var(--primary-fg))",
+                }}
               >
                 {index + 1}
               </span>
