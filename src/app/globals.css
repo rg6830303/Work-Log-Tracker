@@ -1,0 +1,177 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ------------------------------------------------------------------ */
+/* Design tokens                                                       */
+/* ------------------------------------------------------------------ */
+@layer base {
+  :root {
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+      "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    --bg: 248 250 252;
+    --surface: 255 255 255;
+    --surface-2: 241 245 249;
+    --border: 226 232 240;
+    --text: 15 23 42;
+    --text-muted: 100 116 139;
+    --primary: 37 99 235;
+    --primary-soft: 219 234 254;
+    --danger: 220 38 38;
+    --danger-soft: 254 226 226;
+    --warn: 180 83 9;
+    --warn-soft: 254 243 199;
+    --ok: 15 118 110;
+    --ok-soft: 204 251 241;
+  }
+
+  .dark {
+    --bg: 10 14 22;
+    --surface: 20 26 37;
+    --surface-2: 28 36 50;
+    --border: 45 55 72;
+    --text: 226 232 240;
+    --text-muted: 148 163 184;
+    --primary: 96 165 250;
+    --primary-soft: 30 58 95;
+    --danger: 248 113 113;
+    --danger-soft: 69 26 26;
+    --warn: 251 191 36;
+    --warn-soft: 66 48 12;
+    --ok: 45 212 191;
+    --ok-soft: 12 55 53;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: rgb(var(--bg));
+    color: rgb(var(--text));
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Tabular figures keep money columns aligned. */
+  .nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Components                                                          */
+/* ------------------------------------------------------------------ */
+@layer components {
+  .surface {
+    background-color: rgb(var(--surface));
+    border-color: rgb(var(--border));
+  }
+
+  .card {
+    @apply surface rounded-xl border shadow-sm;
+  }
+
+  .muted {
+    color: rgb(var(--text-muted));
+  }
+
+  .label {
+    @apply block text-xs font-semibold uppercase tracking-wide;
+    color: rgb(var(--text-muted));
+  }
+
+  .input {
+    @apply w-full rounded-lg border px-3 py-2 text-sm shadow-sm outline-none transition;
+    background-color: rgb(var(--surface));
+    border-color: rgb(var(--border));
+    color: rgb(var(--text));
+  }
+
+  .input:focus {
+    border-color: rgb(var(--primary));
+    box-shadow: 0 0 0 3px rgb(var(--primary) / 0.18);
+  }
+
+  .input::placeholder {
+    color: rgb(var(--text-muted) / 0.8);
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border px-3.5 py-2
+           text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60;
+    border-color: rgb(var(--border));
+    background-color: rgb(var(--surface));
+    color: rgb(var(--text));
+  }
+
+  .btn:hover:not(:disabled) {
+    background-color: rgb(var(--surface-2));
+  }
+
+  .btn-primary {
+    border-color: transparent;
+    background-color: rgb(var(--primary));
+    color: #fff;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background-color: rgb(var(--primary) / 0.88);
+  }
+
+  .btn-danger {
+    border-color: transparent;
+    background-color: rgb(var(--danger) / 0.12);
+    color: rgb(var(--danger));
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background-color: rgb(var(--danger) / 0.2);
+  }
+
+  .btn-sm {
+    @apply px-2.5 py-1.5 text-xs;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold;
+  }
+
+  .chip-unpaid {
+    background-color: rgb(var(--danger-soft));
+    color: rgb(var(--danger));
+  }
+
+  .chip-paid {
+    background-color: rgb(var(--ok-soft));
+    color: rgb(var(--ok));
+  }
+
+  .chip-neutral {
+    background-color: rgb(var(--surface-2));
+    color: rgb(var(--text-muted));
+  }
+
+  .chip-warn {
+    background-color: rgb(var(--warn-soft));
+    color: rgb(var(--warn));
+  }
+
+  .divide-row > * + * {
+    border-top: 1px solid rgb(var(--border));
+  }
+
+  .link {
+    color: rgb(var(--primary));
+    @apply font-medium hover:underline;
+  }
+
+  .table-head {
+    @apply px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide;
+    color: rgb(var(--text-muted));
+  }
+}
+
+/* Keep the mobile tab bar clear of the home indicator. */
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}

@@ -1,0 +1,140 @@
+import Link from "next/link";
+import type { Metadata } from "next";
+import { JobsTable } from "@/components/JobsTable";
+import { ConfirmSubmit } from "@/components/forms";
+import { EmptyState, PageHeader, StatCard } from "@/components/ui";
+import { settleCustomer } from "@/app/actions/jobs";
+import { getUnpaidJobs } from "@/lib/queries";
+import { ageLabel, todayISO } from "@/lib/dates";
+import { hoursNumber, money, plural } from "@/lib/format";
+import { agingBuckets, customerBalances, summarize } from "@/lib/stats";
+
+export const metadata: Metadata = { title: "Money owed" };
+export const dynamic = "force-dynamic";
+
+export default async function OwedPage() {
+  const unpaid = await getUnpaidJobs();
+  const totals = summarize(unpaid);
+  const debtors = customerBalances(unpaid);
+  const aging = agingBuckets(unpaid);
+  const today = todayISO();
+
+  if (!unpaid.length) {
+    return (
+      <>
+        <PageHeader title="Money owed" subtitle="Every job that has not been paid for." />
+        <EmptyState
+          title="You are all square"
+          body="Nobody owes you anything right now. Unpaid jobs land here the moment you log one."
+          action={
+            <Link href="/jobs/new" className="btn btn-primary">
+              Log a job
+            </Link>
+          }
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Money owed"
+        subtitle={`${money(totals.outstanding)} across ${plural(
+          totals.unpaidCount,
+          "job",
+        )} and ${plural(debtors.length, "customer")}`}
+      />
+
+      {/* How stale the debt is. Anything in the last column needs a phone call. */}
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Under 30 days" value={money(aging.current)} />
+        <StatCard label="30 – 59 days" value={money(aging.days30)} tone="primary" />
+        <StatCard
+          label="60 – 89 days"
+          value={money(aging.days60)}
+          tone={aging.days60 > 0 ? "danger" : "default"}
+        />
+        <StatCard
+          label="90+ days"
+          value={money(aging.days90plus)}
+          hint={aging.days90plus > 0 ? "Time to make some calls" : undefined}
+          tone={aging.days90plus > 0 ? "danger" : "default"}
+        />
+      </div>
+
+      <div className="space-y-6">
+        {debtors.map((debtor) => (
+          <section key={debtor.customerId} className="card overflow-hidden">
+            <header
+              className="flex flex-wrap items-start justify-between gap-4 border-b p-5"
+              style={{ borderColor: "rgb(var(--border))" }}
+            >
+              <div className="min-w-0">
+                <Link
+                  href={`/customers/${debtor.customerId}`}
+                  className="text-lg font-bold tracking-tight hover:underline"
+                >
+                  {debtor.name}
+                </Link>
+                <p className="muted mt-0.5 text-sm">
+                  {plural(debtor.totals.unpaidCount, "unpaid job")} ·{" "}
+                  {hoursNumber(debtor.totals.unpaidHours)} hours
+                  {debtor.oldestUnpaidDate && (
+                    <> · oldest {ageLabel(debtor.oldestUnpaidDate, today)} old</>
+                  )}
+                </p>
+                {(debtor.phone || debtor.email) && (
+                  <p className="mt-1.5 flex flex-wrap gap-3 text-sm">
+                    {debtor.phone && (
+                      <a href={`tel:${debtor.phone}`} className="link">
+                        {debtor.phone}
+                      </a>
+                    )}
+                    {debtor.email && (
+                      <a href={`mailto:${debtor.email}`} className="link">
+                        {debtor.email}
+                      </a>
+                    )}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="text-right">
+                  <p className="label">Owes you</p>
+                  <p
+                    className="nums text-2xl font-bold"
+                    style={{ color: "rgb(var(--danger))" }}
+                  >
+                    {money(debtor.totals.outstanding)}
+                  </p>
+                </div>
+                <form action={settleCustomer}>
+                  <input
+                    type="hidden"
+                    name="customer_id"
+                    value={debtor.customerId}
+                  />
+                  <ConfirmSubmit
+                    className="btn btn-primary"
+                    pendingLabel="Settling…"
+                    message={`Mark all ${debtor.totals.unpaidCount} unpaid job(s) for ${debtor.name} as paid, totalling ${money(
+                      debtor.totals.outstanding,
+                    )}?`}
+                  >
+                    Settle up
+                  </ConfirmSubmit>
+                </form>
+              </div>
+            </header>
+
+            <div className="p-4">
+              <JobsTable jobs={debtor.jobs} showCustomer={false} />
+            </div>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
