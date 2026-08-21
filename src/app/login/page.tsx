@@ -4,7 +4,7 @@ import { LoginForm } from "@/components/LoginForm";
 import { SetupNotice } from "@/components/SetupNotice";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ClockIcon, MoneyIcon, ChartIcon } from "@/components/icons";
-import { isSupabaseConfigured } from "@/lib/env";
+import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
 import { delay } from "@/lib/motion";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -135,7 +135,10 @@ export default function LoginPage() {
                 </div>
               }
             >
-              <LoginForm />
+              <LoginForm
+                supabaseUrl={SUPABASE_URL}
+                supabaseAnonKey={SUPABASE_ANON_KEY}
+              />
             </Suspense>
           </div>
 

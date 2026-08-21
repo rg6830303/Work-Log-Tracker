@@ -93,6 +93,23 @@ that keep your log private to your account. It is safe to re-run.
 - **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
 - **anon public** key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
+**Used the Supabase↔Vercel integration instead?** It creates variables
+under a prefix of your choosing, and the app accepts those too — nothing to
+rename. It checks, in order:
+
+| | Names accepted |
+| --- | --- |
+| URL | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_log_SUPABASE_URL`, `SUPABASE_URL`, `log_SUPABASE_URL` |
+| Key | `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_log_SUPABASE_ANON_KEY`, `log_SUPABASE_ANON_KEY`, `SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `log_SUPABASE_PUBLISHABLE_KEY` |
+
+The first one set wins, and the setup screen tells you which it used. For a
+prefix not on that list, add it to `URL_CANDIDATES` / `KEY_CANDIDATES` in
+`src/lib/env.ts` — or just add a standard-named variable alongside.
+
+Note the key does **not** need a `NEXT_PUBLIC_` prefix. The credentials are
+resolved on the server and handed to the sign-in form as props, so a
+server-only name like `log_SUPABASE_ANON_KEY` works fine.
+
 The anon key is meant to be public — row-level security, not key secrecy,
 is what protects your data. Never put the `service_role` key in this app.
 

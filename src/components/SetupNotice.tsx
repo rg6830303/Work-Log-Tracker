@@ -3,16 +3,20 @@ import { describeEnv, type EnvCheck } from "@/lib/env";
 
 const STEPS = [
   {
-    title: "Run the schema",
-    body: "Supabase → SQL Editor → New query. Paste supabase/schema.sql from this repo and run it, then supabase/provision-user.sql to create your login.",
+    title: "Name the variables something the app looks for",
+    body: "Any one of the names listed above will do. If your Supabase↔Vercel integration used a prefix the app does not know, the quickest fix is to add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY alongside what you have.",
   },
   {
-    title: "Set the environment variables",
-    body: "Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in Vercel → Settings → Environment Variables, with the Production environment ticked.",
+    title: "Tick the Production environment",
+    body: "A variable set only for Preview or Development will not reach the production deployment.",
   },
   {
     title: "Redeploy",
-    body: "This is the step people miss. NEXT_PUBLIC_ variables are baked into the build, so a deployment made before you added them will never see them. Deployments → ⋯ → Redeploy.",
+    body: "This is the step people miss. These values are baked into the build, so a deployment made before you added them will never see them. Deployments → ⋯ → Redeploy.",
+  },
+  {
+    title: "Run the SQL",
+    body: "Supabase → SQL Editor. Run supabase/schema.sql, then supabase/provision-user.sql to create your login.",
   },
 ];
 
@@ -20,16 +24,15 @@ const TONE: Record<
   EnvCheck["status"],
   { color: string; soft: string; label: string }
 > = {
-  ok: { color: "var(--ok)", soft: "var(--ok-soft)", label: "OK" },
+  ok: { color: "var(--ok)", soft: "var(--ok-soft)", label: "Found" },
   missing: { color: "var(--danger)", soft: "var(--danger-soft)", label: "Missing" },
-  blank: { color: "var(--danger)", soft: "var(--danger-soft)", label: "Empty" },
   malformed: { color: "var(--warn)", soft: "var(--warn-soft)", label: "Wrong value" },
 };
 
 /** Shown instead of the app when Supabase credentials are missing. */
 export function SetupNotice() {
   const { checks, commit, builtFor } = describeEnv();
-  const allPresent = checks.every((check) => check.status === "ok");
+  const allFound = checks.every((check) => check.status === "ok");
 
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center px-5 py-16">
@@ -47,23 +50,22 @@ export function SetupNotice() {
           Connect your database
         </h1>
         <p className="muted mt-2 text-sm">
-          Work Log Tracker is deployed and running — it just has no Supabase
-          project to talk to yet. Here is exactly what this build received.
+          Work Log Tracker is deployed and running — it just cannot find its
+          Supabase credentials. Here is exactly what this build received.
         </p>
 
         {/* The diagnosis: what the running build actually has. */}
-        <ul className="mt-6 space-y-2">
+        <ul className="mt-6 space-y-3">
           {checks.map((check) => {
             const tone = TONE[check.status];
             return (
               <li
-                key={check.name}
-                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg px-3 py-2.5"
+                key={check.label}
+                className="rounded-lg px-3.5 py-3"
                 style={{ backgroundColor: `rgb(${tone.soft})` }}
               >
-                <code className="text-xs font-semibold">{check.name}</code>
-                <span className="flex items-center gap-2">
-                  <span className="muted text-xs">{check.detail}</span>
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <span className="text-sm font-semibold">{check.label}</span>
                   <span
                     className="chip"
                     style={{
@@ -71,18 +73,41 @@ export function SetupNotice() {
                       color: `rgb(${tone.color})`,
                     }}
                   >
-                    {check.status === "ok" && (
-                      <CheckIcon className="h-3 w-3" />
-                    )}
+                    {check.status === "ok" && <CheckIcon className="h-3 w-3" />}
                     {tone.label}
                   </span>
-                </span>
+                </div>
+
+                {check.source ? (
+                  <p className="muted mt-1 text-xs">
+                    read from <code className="text-[11px]">{check.source}</code> —{" "}
+                    {check.detail}
+                  </p>
+                ) : (
+                  <div className="mt-1.5">
+                    <p className="muted text-xs">
+                      Searched these names, none were set:
+                    </p>
+                    <ul className="mt-1 flex flex-wrap gap-1.5">
+                      {check.searched.map((name) => (
+                        <li key={name}>
+                          <code
+                            className="rounded px-1.5 py-0.5 text-[11px]"
+                            style={{ backgroundColor: "rgb(var(--surface))" }}
+                          >
+                            {name}
+                          </code>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </li>
             );
           })}
         </ul>
 
-        {allPresent && (
+        {allFound && (
           <p
             className="mt-3 rounded-lg px-3 py-2 text-xs font-medium"
             style={{
@@ -90,9 +115,8 @@ export function SetupNotice() {
               color: "rgb(var(--warn))",
             }}
           >
-            Both variables look right, yet the app still cannot see them. That
-            almost always means this page is being served by an older build —
-            redeploy.
+            Both values were found, yet this screen is still showing. That can
+            only mean an older build is being served — redeploy.
           </p>
         )}
 

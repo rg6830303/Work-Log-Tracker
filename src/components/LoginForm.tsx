@@ -12,7 +12,14 @@ import { delay } from "@/lib/motion";
  * (supabase/provision-user.sql) rather than through a public signup form,
  * so a deployment on a public URL cannot collect strangers' accounts.
  */
-export function LoginForm() {
+export function LoginForm({
+  supabaseUrl,
+  supabaseAnonKey,
+}: {
+  /** Resolved on the server; see lib/supabase/client.ts for why. */
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -43,7 +50,7 @@ export function LoginForm() {
     setError(null);
 
     try {
-      const supabase = createSupabaseBrowserClient();
+      const supabase = createSupabaseBrowserClient(supabaseUrl, supabaseAnonKey);
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email: usernameToEmail(username),
         password,
