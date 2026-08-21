@@ -15,6 +15,10 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET="$HERE/setup-all.sql"
+# The app serves this SQL from a /setup page so it can be copied on a
+# phone. Importing a generated module beats reading the file at runtime:
+# it is always in the bundle, with no filesystem tracing to get wrong.
+TS_TARGET="$HERE/../src/lib/setup-sql.ts"
 
 generate() {
   cat <<'HEADER'
@@ -50,15 +54,33 @@ HEADER
   cat "$HERE/provision-user.sql"
 }
 
+emit_ts() {
+  {
+    printf '// GENERATED FILE. Do not edit.\n'
+    printf '// Produced by supabase/build-setup-all.sh from setup-all.sql.\n'
+    printf '// Run that script and commit the result after changing any SQL.\n\n'
+    printf 'export const SETUP_SQL = `'
+    # Escape the two sequences that would break out of a template literal.
+    generate | sed -e 's/\\/\\\\/g' -e 's/`/\\`/g' -e 's/\${/\\${/g'
+    printf '`;\n'
+  } > "$TS_TARGET"
+}
+
 if [ "${1:-}" = "--check" ]; then
   if ! diff -q <(generate) "$TARGET" >/dev/null 2>&1; then
     echo "::error title=setup-all.sql is stale::Run ./supabase/build-setup-all.sh and commit the result."
     diff <(generate) "$TARGET" || true
     exit 1
   fi
-  echo "setup-all.sql is up to date."
+  emit_ts
+  if ! git diff --quiet -- "$TS_TARGET" 2>/dev/null; then
+    echo "::error title=setup-sql.ts is stale::Run ./supabase/build-setup-all.sh and commit the result."
+    exit 1
+  fi
+  echo "setup-all.sql and setup-sql.ts are up to date."
   exit 0
 fi
 
 generate > "$TARGET"
-echo "Wrote $TARGET ($(wc -l < "$TARGET") lines)."
+emit_ts
+echo "Wrote $TARGET ($(wc -l < "$TARGET") lines) and $TS_TARGET."

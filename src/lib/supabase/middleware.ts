@@ -39,7 +39,12 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
-  const isAuthRoute = pathname.startsWith("/login") || pathname.startsWith("/auth");
+  // /setup is deliberately public: it is the page that explains why you
+  // cannot sign in yet, so gating it behind sign-in would be a loop.
+  const isAuthRoute =
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/auth") ||
+    pathname.startsWith("/setup");
 
   if (!user && !isAuthRoute) {
     const redirectUrl = request.nextUrl.clone();

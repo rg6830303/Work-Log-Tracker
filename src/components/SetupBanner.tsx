@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { WarningIcon } from "@/components/icons";
 import type { SetupStatus } from "@/lib/setup-status";
 
@@ -42,11 +43,13 @@ export function SetupBanner({
         <>
           <p className="mt-2 text-sm">
             Signing in will fail no matter what you type — there is no account
-            to sign in to. Open{" "}
-            <code className="text-xs">supabase/setup-all.sql</code> from this
-            repo, copy the whole file, and run it in your Supabase{" "}
-            <strong>SQL Editor</strong>. It creates the tables and the login
-            together.
+            to sign in to yet.
+          </p>
+          <Link href="/setup" className="btn btn-primary mt-3">
+            Set up the database →
+          </Link>
+          <p className="muted mt-2 text-xs">
+            Takes two minutes: that page hands you the SQL with a copy button.
           </p>
           {projectRef && (
             <p className="muted mt-2 text-xs">
