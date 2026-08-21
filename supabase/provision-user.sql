@@ -22,8 +22,8 @@
 
 do $$
 declare
-  v_username text := 'rg6830303';
-  v_password text := 'rncar4Lcc?j!&3&5eyXi';
+  v_username text := 'Jake';
+  v_password text := 'nrUXs4gdBG3p=D+Y4J';
   v_domain   text := 'worklogtracker.app';
   v_email    text;
   v_user_id  uuid;

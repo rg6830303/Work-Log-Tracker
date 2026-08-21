@@ -76,7 +76,19 @@ database and [Vercel](https://vercel.com) for the hosting.
    database password somewhere.
 2. Wait for it to finish provisioning (a minute or two).
 
-### 2. Run the schema
+### 2. Run the SQL
+
+**Fastest route:** open [`supabase/setup-all.sql`](supabase/setup-all.sql),
+copy the whole file, and paste it into Supabase → **SQL Editor → New query
+→ Run**. That single file creates the tables and the sign-in account in one
+go. It is generated from the two files below, so it can never drift from
+them.
+
+Prefer to run them separately?
+
+#### Option B: the two files separately
+
+**Schema first.**
 
 1. In your project, open **SQL Editor → New query**.
 2. Paste the entire contents of [`supabase/schema.sql`](supabase/schema.sql)
@@ -133,7 +145,7 @@ them, redeploy.
 
 Without this, confirmation emails link back to `localhost`.
 
-### 6. Create your login
+### 6. Your login
 
 **The quickest way: let GitHub Actions do it.** The sandbox this repo was
 built in cannot reach Supabase, but a GitHub Actions runner can.

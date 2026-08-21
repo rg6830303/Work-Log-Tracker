@@ -91,6 +91,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-client
 
+      # setup-all.sql is a concatenation of the two source files, so it can
+      # go stale silently. Catch that here rather than in someone's editor.
+      - name: Check the one-paste setup file is current
+        run: ./supabase/build-setup-all.sh --check
+
       - name: Create the Supabase-shaped auth schema
         env:
           PGPASSWORD: postgres
