@@ -17,6 +17,11 @@ on:
         description: "Insert a few sample jobs so the screens are not empty"
         type: boolean
         default: false
+      database_url:
+        description: "Connection string. LAST RESORT — prefer the SUPABASE_DB_URL secret; a value typed here is kept in this run's history where a secret would not be. Rotate the password afterwards."
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -36,11 +41,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check the connection string is configured
+      # Masked before anything else runs, so it cannot surface in any later
+      # step's output. GitHub does this automatically for secrets but not
+      # for inputs.
+      - name: Resolve the connection string
         env:
-          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          FROM_SECRET: ${{ secrets.SUPABASE_DB_URL }}
+          FROM_INPUT: ${{ inputs.database_url }}
         run: |
-          if [ -z "$DATABASE_URL" ]; then
+          if [ -n "$FROM_INPUT" ]; then
+            echo "::add-mask::$FROM_INPUT"
+            echo "DATABASE_URL=$FROM_INPUT" >> "$GITHUB_ENV"
+            echo "Using the connection string passed as an input."
+            echo "::warning title=Rotate this password::The connection string was supplied as a workflow input, which is retained in this run's history. Rotate the database password once setup is confirmed."
+          elif [ -n "$FROM_SECRET" ]; then
+            echo "::add-mask::$FROM_SECRET"
+            echo "DATABASE_URL=$FROM_SECRET" >> "$GITHUB_ENV"
+            echo "Using the SUPABASE_DB_URL secret."
+          fi
+
+      - name: Check the connection string is configured
+        run: |
+          if [ -z "${DATABASE_URL:-}" ]; then
             echo "::error title=Missing secret::The SUPABASE_DB_URL secret is not set."
             echo ""
             echo "Add it under Settings → Secrets and variables → Actions →"
@@ -52,7 +74,7 @@ jobs:
             echo "  Project Settings → Database → Connection string → URI"
             exit 1
           fi
-          echo "SUPABASE_DB_URL is set."
+          echo "A connection string is available."
 
       - name: Install the Postgres client
         run: |
@@ -62,9 +84,8 @@ jobs:
 
       - name: Apply schema, account and (optionally) sample data
         env:
-          # GitHub masks secret values in logs; the script also never
-          # echoes the connection string itself.
-          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # DATABASE_URL comes from GITHUB_ENV, already masked above. The
+          # script never echoes it either.
           APPLY_SCHEMA: ${{ inputs.apply_schema }}
           PROVISION_USER: ${{ inputs.provision_user }}
           SEED_DEMO_DATA: ${{ inputs.seed_demo_data }}
