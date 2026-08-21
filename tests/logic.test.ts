@@ -23,7 +23,7 @@ import {
 } from "@/lib/stats";
 import { parseHoursInput, parseMoneyInput } from "@/lib/parse";
 import { hoursNumber, initials, money, plural, rateLabel } from "@/lib/format";
-import { emailToUsername, usernameToEmail } from "@/lib/username";
+import { displayName, emailToUsername, usernameToEmail } from "@/lib/username";
 import type { JobWithCustomer } from "@/lib/types";
 
 /** Minimal job builder — only the fields a given test cares about. */
@@ -226,18 +226,41 @@ test("display formatting", () => {
 });
 
 test("usernames map to the auth identifier and back", () => {
-  assert.equal(usernameToEmail("Jake"), "jake@worklogtracker.app");
-  assert.equal(usernameToEmail("  JAKE  "), "jake@worklogtracker.app");
+  assert.equal(usernameToEmail("Casey"), "casey@worklogtracker.app");
+  assert.equal(usernameToEmail("  CASEY  "), "casey@worklogtracker.app");
   assert.equal(
     usernameToEmail("someone@real.example"),
     "someone@real.example",
     "a real address passes straight through",
   );
-  assert.equal(emailToUsername("jake@worklogtracker.app"), "Jake");
+  assert.equal(
+    emailToUsername("casey@worklogtracker.app"),
+    "casey",
+    "returned as stored, not capitalised",
+  );
+  assert.equal(
+    emailToUsername("rg6830303@worklogtracker.app"),
+    "rg6830303",
+    "a username that is not a name must not be mangled",
+  );
   assert.equal(
     emailToUsername("someone@real.example"),
     "someone@real.example",
     "outside the mapped domain, show the address",
   );
   assert.equal(emailToUsername(null), "");
+
+  // Metadata carries the original casing and wins over the lowercased email.
+  assert.equal(
+    displayName({
+      email: "casey@worklogtracker.app",
+      user_metadata: { username: "Casey" },
+    }),
+    "Casey",
+  );
+  assert.equal(
+    displayName({ email: "rg6830303@worklogtracker.app", user_metadata: {} }),
+    "rg6830303",
+    "falls back to the email local part",
+  );
 });

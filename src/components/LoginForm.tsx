@@ -93,7 +93,7 @@ export function LoginForm({
             className="input"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="Jake"
+            placeholder="your username"
           />
         </Field>
       </div>

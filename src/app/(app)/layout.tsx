@@ -10,7 +10,7 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { getUnpaidJobs } from "@/lib/queries";
 import { money, initials } from "@/lib/format";
-import { emailToUsername } from "@/lib/username";
+import { displayName } from "@/lib/username";
 import { summarize } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export default async function AppLayout({
 
   const unpaid = await getUnpaidJobs();
   const owed = summarize(unpaid);
-  const username = emailToUsername(user.email) || "Account";
+  const username = displayName(user) || "Account";
 
   return (
     <div className="flex min-h-screen">

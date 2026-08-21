@@ -164,8 +164,8 @@ The username and password are set at the top of that file; edit them before
 running it if you want something different:
 
 ```sql
-v_username text := 'Jake';
-v_password text := 'Jake@WorkLog2026!';
+v_username text := 'your-username';
+v_password text := 'a-long-random-password';
 ```
 
 Re-running the script resets the password rather than failing, which is how
@@ -181,7 +181,7 @@ public URL, and a signup form on it would let anyone create an account in
 your database. Accounts come from this script instead.
 
 > **How the username works.** Supabase Auth identifies people by email, so
-> the app maps `Jake` to `jake@worklogtracker.app` behind the scenes.
+> the app maps `casey` to `casey@worklogtracker.app` behind the scenes.
 > Nothing is ever sent to that address; it is only an identifier. The
 > domain is set by `NEXT_PUBLIC_USERNAME_DOMAIN` and must match the
 > `v_domain` in the script.

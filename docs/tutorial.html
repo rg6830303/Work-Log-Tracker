@@ -476,7 +476,7 @@
     <div class="mast-meta">
       Jobs &middot; Hours &middot; Money owed<br>
       Next.js &middot; Supabase &middot; Vercel<br>
-      Sign in as <strong>Jake</strong>
+      Sign in with your username
     </div>
   </div>
   <p class="lede">
@@ -493,7 +493,8 @@
   <div class="cred">
     <dl>
       <dt>Username</dt>
-      <dd>Jake</dd>
+      <dd class="url">the <span class="mono">v_username</span> set in
+        <span class="mono">supabase/provision-user.sql</span></dd>
       <dt>Password</dt>
       <dd class="url">whatever <span class="mono">v_password</span> is set to in
         <span class="mono">supabase/provision-user.sql</span></dd>
@@ -504,9 +505,9 @@
 
   <div class="col">
     <p>
-      Type <strong>Jake</strong> in the username box — not an email address.
+      Type your username in the username box — not an email address.
       Supabase Auth identifies people by email underneath, so the app quietly
-      turns <code>Jake</code> into <code>jake@worklogtracker.app</code> before
+      turns <code>casey</code> into <code>casey@worklogtracker.app</code> before
       it asks Supabase. Nothing is ever sent to that address; it is only a
       name in a database.
     </p>
@@ -545,7 +546,7 @@
   <figure>
     <div class="fig-scroll">
       <svg viewBox="0 0 880 320" role="img"
-           aria-label="Your browser signs in to Supabase Auth and receives a session cookie; the Next.js app on Vercel reads that cookie and queries Postgres as Jake; row-level security filters every query to rows owned by Jake.">
+           aria-label="Your browser signs in to Supabase Auth and receives a session cookie; the Next.js app on Vercel reads that cookie and queries Postgres as you; row-level security filters every query to rows owned by your account.">
         <defs>
           <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5"
                   markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -592,7 +593,7 @@
 
         <!-- vercel -> auth -->
         <path class="flow" d="M480 104 L534 104 L534 64 L582 64" marker-end="url(#ar)"/>
-        <text class="edge" x="534" y="46" text-anchor="middle">Jake + password</text>
+        <text class="edge" x="534" y="46" text-anchor="middle">username + password</text>
 
         <!-- auth -> vercel -->
         <path class="flow dashed" d="M582 88 L540 88 L540 128 L486 128" marker-end="url(#ar)"/>
@@ -600,12 +601,12 @@
 
         <!-- vercel -> postgres -->
         <path class="flow" d="M480 176 L520 176 L520 196 L582 196" marker-end="url(#ar)"/>
-        <text class="edge" x="536" y="190" text-anchor="middle">query as Jake</text>
+        <text class="edge" x="536" y="190" text-anchor="middle">query as you</text>
 
         <!-- rls note -->
         <line class="flow-owed" x1="727" y1="212" x2="727" y2="218" marker-end="url(#ar-red)"/>
         <text class="edge" x="727" y="300" text-anchor="middle" style="fill: var(--ledger); opacity: 1;">
-          every row that is not Jake's is filtered out here
+          every row that is not yours is filtered out here
         </text>
       </svg>
     </div>
