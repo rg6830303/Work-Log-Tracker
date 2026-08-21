@@ -135,6 +135,27 @@ Without this, confirmation emails link back to `localhost`.
 
 ### 6. Create your login
 
+**The quickest way: let GitHub Actions do it.** The sandbox this repo was
+built in cannot reach Supabase, but a GitHub Actions runner can.
+
+1. In Supabase → **Project Settings → Database → Connection string → URI**,
+   copy the **direct** connection string (port **5432**). Not the pooled one
+   on 6543 — that runs in transaction mode, which is not reliable for DDL.
+2. In GitHub → **Settings → Secrets and variables → Actions → New
+   repository secret**, name it `SUPABASE_DB_URL` and paste that string.
+3. Go to **Actions → Database setup → Run workflow**. Leave the defaults, or
+   tick *seed_demo_data* to get a few sample jobs.
+
+The job applies the schema, creates the login, then verifies the result —
+tables, RLS, policies, triggers, indexes and the account — and fails loudly
+if any of it is missing. It is safe to re-run; that is also how you reset
+the password.
+
+The password never enters the repository: it lives in the encrypted secret,
+GitHub masks it in logs, and `supabase/apply.sh` never echoes it.
+
+**Or do it by hand** if you would rather not add a secret:
+
 Run [`supabase/provision-user.sql`](supabase/provision-user.sql) in the SQL
 Editor. It creates the account directly in the database — already
 confirmed, so there is no email to click.

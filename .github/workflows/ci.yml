@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push makes an in-flight run irrelevant.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Typecheck, lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      # No Supabase credentials here on purpose: the build must succeed
+      # without them, which is what lets a deployment come up and show the
+      # setup screen rather than crashing.
+      - name: Build
+        run: npm run build
+
+  logic:
+    name: Date and money logic
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run the logic tests
+        run: npm run test
+
+  database:
+    name: Schema against a real Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # Proves schema.sql, provision-user.sql and seed.sql all apply cleanly
+    # to an empty database, so a broken migration is caught here rather
+    # than half-way through applying it to the real one.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the Postgres client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+
+      - name: Create the Supabase-shaped auth schema
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
+            -f supabase/ci/auth-shim.sql
+
+      - name: Apply the real setup and verify it
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          SEED_DEMO_DATA: "true"
+        run: ./supabase/apply.sh
+
+      - name: Prove row-level security actually isolates accounts
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
+            -f supabase/ci/rls-test.sql
