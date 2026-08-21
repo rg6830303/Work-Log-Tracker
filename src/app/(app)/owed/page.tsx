@@ -48,16 +48,26 @@ export default async function OwedPage() {
 
       {/* How stale the debt is. Anything in the last column needs a phone call. */}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Under 30 days" value={money(aging.current)} />
-        <StatCard label="30 – 59 days" value={money(aging.days30)} tone="primary" />
+        <StatCard index={0} label="Under 30 days" amount={aging.current} format="money" />
         <StatCard
+          index={1}
+          label="30 – 59 days"
+          amount={aging.days30}
+          format="money"
+          tone="primary"
+        />
+        <StatCard
+          index={2}
           label="60 – 89 days"
-          value={money(aging.days60)}
+          amount={aging.days60}
+          format="money"
           tone={aging.days60 > 0 ? "danger" : "default"}
         />
         <StatCard
+          index={3}
           label="90+ days"
-          value={money(aging.days90plus)}
+          amount={aging.days90plus}
+          format="money"
           hint={aging.days90plus > 0 ? "Time to make some calls" : undefined}
           tone={aging.days90plus > 0 ? "danger" : "default"}
         />

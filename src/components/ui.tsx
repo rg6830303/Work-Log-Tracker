@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CountUp, type CountFormat } from "@/components/CountUp";
+import { stagger } from "@/lib/motion";
 
 export function PageHeader({
   title,
@@ -13,10 +15,26 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
-        {subtitle && <p className="muted mt-1 text-sm">{subtitle}</p>}
+        <h1 className="anim-fade-up text-2xl font-bold tracking-tight sm:text-3xl">
+          {title}
+        </h1>
+        {subtitle && (
+          <p
+            className="anim-fade-up muted mt-1 text-sm"
+            style={{ animationDelay: "60ms" }}
+          >
+            {subtitle}
+          </p>
+        )}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && (
+        <div
+          className="anim-fade-up flex items-center gap-2"
+          style={{ animationDelay: "120ms" }}
+        >
+          {actions}
+        </div>
+      )}
     </div>
   );
 }
@@ -24,13 +42,25 @@ export function PageHeader({
 export function StatCard({
   label,
   value,
+  amount,
+  format,
   hint,
   tone = "default",
+  index = 0,
 }: {
   label: string;
-  value: string;
+  /** Static text, used when there is nothing to count up to. */
+  value?: string;
+  /**
+   * When given alongside `format`, the figure animates up on mount.
+   * `format` is a name rather than a function: this is a Server Component,
+   * and only serialisable props may cross into the client.
+   */
+  amount?: number;
+  format?: CountFormat;
   hint?: ReactNode;
   tone?: "default" | "danger" | "ok" | "primary";
+  index?: number;
 }) {
   const toneColor =
     tone === "danger"
@@ -42,13 +72,20 @@ export function StatCard({
           : "rgb(var(--text))";
 
   return (
-    <div className="card p-4">
+    <div
+      className="card card-hover anim-fade-up stagger-fast p-4"
+      style={stagger(index)}
+    >
       <p className="label">{label}</p>
       <p
         className="nums mt-1.5 text-2xl font-bold tracking-tight"
         style={{ color: toneColor }}
       >
-        {value}
+        {amount !== undefined && format ? (
+          <CountUp value={amount} format={format} />
+        ) : (
+          value
+        )}
       </p>
       {hint && <p className="muted mt-1 text-xs">{hint}</p>}
     </div>
@@ -78,7 +115,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="card flex flex-col items-center gap-3 p-10 text-center">
+    <div className="card anim-scale-in flex flex-col items-center gap-3 p-10 text-center">
       <h3 className="text-base font-semibold">{title}</h3>
       <p className="muted max-w-sm text-sm">{body}</p>
       {action}
@@ -91,7 +128,7 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   return (
     <p
       role="alert"
-      className="rounded-lg px-3 py-2 text-sm font-medium"
+      className="anim-shake rounded-lg px-3 py-2 text-sm font-medium"
       style={{
         backgroundColor: "rgb(var(--danger-soft))",
         color: "rgb(var(--danger))",
@@ -115,8 +152,11 @@ export function SectionTitle({
     <div className="mb-3 flex items-baseline justify-between gap-3">
       <h2 className="text-lg font-semibold tracking-tight">{children}</h2>
       {href && (
-        <Link href={href} className="link text-sm">
-          {linkLabel ?? "View all"} →
+        <Link href={href} className="link group text-sm">
+          {linkLabel ?? "View all"}{" "}
+          <span className="inline-block transition-transform group-hover:translate-x-0.5">
+            →
+          </span>
         </Link>
       )}
     </div>

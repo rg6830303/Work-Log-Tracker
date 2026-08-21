@@ -2,14 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ------------------------------------------------------------------ */
-/* Design tokens                                                       */
-/* ------------------------------------------------------------------ */
+/* ==================================================================== */
+/* Design tokens                                                        */
+/* ==================================================================== */
 @layer base {
   :root {
     --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
       "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+
     --bg: 248 250 252;
+    --bg-tint: 237 242 249;
     --surface: 255 255 255;
     --surface-2: 241 245 249;
     --border: 226 232 240;
@@ -24,10 +26,23 @@
     --warn-soft: 254 243 199;
     --ok: 15 118 110;
     --ok-soft: 204 251 241;
+
+    --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.06);
+    --shadow-lift: 0 10px 30px -12px rgb(15 23 42 / 0.22);
+
+    /* Motion. Every duration flows from these, so the whole app moves
+       with one rhythm — and one edit can slow it down or speed it up. */
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    --dur-fast: 140ms;
+    --dur: 240ms;
+    --dur-slow: 460ms;
   }
 
   .dark {
     --bg: 10 14 22;
+    --bg-tint: 14 19 30;
     --surface: 20 26 37;
     --surface-2: 28 36 50;
     --border: 45 55 72;
@@ -43,10 +58,14 @@
     --warn-soft: 66 48 12;
     --ok: 45 212 191;
     --ok-soft: 12 55 53;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.3);
+    --shadow-lift: 0 10px 30px -12px rgb(0 0 0 / 0.7);
   }
 
   html {
     -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
   }
 
   body {
@@ -55,15 +74,25 @@
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
-  /* Tabular figures keep money columns aligned. */
+  /* Tabular figures keep money columns aligned and stop count-up
+     animations from shifting the layout as digits change width. */
   .nums {
     font-variant-numeric: tabular-nums;
   }
+
+  ::selection {
+    background-color: rgb(var(--primary) / 0.22);
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--primary));
+    outline-offset: 2px;
+  }
 }
 
-/* ------------------------------------------------------------------ */
-/* Components                                                          */
-/* ------------------------------------------------------------------ */
+/* ==================================================================== */
+/* Components                                                           */
+/* ==================================================================== */
 @layer components {
   .surface {
     background-color: rgb(var(--surface));
@@ -71,7 +100,17 @@
   }
 
   .card {
-    @apply surface rounded-xl border shadow-sm;
+    @apply surface rounded-xl border;
+    box-shadow: var(--shadow-card);
+    transition:
+      box-shadow var(--dur) var(--ease-out),
+      transform var(--dur) var(--ease-out),
+      border-color var(--dur) var(--ease-out);
+  }
+
+  .card-hover:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lift);
   }
 
   .muted {
@@ -84,10 +123,15 @@
   }
 
   .input {
-    @apply w-full rounded-lg border px-3 py-2 text-sm shadow-sm outline-none transition;
+    @apply w-full rounded-lg border px-3 py-2 text-sm outline-none;
     background-color: rgb(var(--surface));
     border-color: rgb(var(--border));
     color: rgb(var(--text));
+    box-shadow: var(--shadow-card);
+    transition:
+      border-color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out),
+      transform var(--dur-fast) var(--ease-out);
   }
 
   .input:focus {
@@ -100,16 +144,28 @@
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg
-           border px-3.5 py-2 text-sm font-semibold transition
-           disabled:cursor-not-allowed disabled:opacity-60;
+    @apply relative inline-flex select-none items-center justify-center gap-2
+           overflow-hidden whitespace-nowrap rounded-lg border px-3.5 py-2
+           text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60;
     border-color: rgb(var(--border));
     background-color: rgb(var(--surface));
     color: rgb(var(--text));
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out),
+      transform var(--dur-fast) var(--ease-spring),
+      box-shadow var(--dur-fast) var(--ease-out);
   }
 
   .btn:hover:not(:disabled) {
     background-color: rgb(var(--surface-2));
+    transform: translateY(-1px);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(0) scale(0.97);
+    transition-duration: 60ms;
   }
 
   .btn-primary {
@@ -119,7 +175,8 @@
   }
 
   .btn-primary:hover:not(:disabled) {
-    background-color: rgb(var(--primary) / 0.88);
+    background-color: rgb(var(--primary) / 0.9);
+    box-shadow: 0 6px 18px -6px rgb(var(--primary) / 0.7);
   }
 
   .btn-danger {
@@ -136,8 +193,29 @@
     @apply px-2.5 py-1.5 text-xs;
   }
 
+  /* A light sweeps across primary buttons on hover. */
+  .btn-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      transparent 20%,
+      rgb(255 255 255 / 0.28) 50%,
+      transparent 80%
+    );
+    transform: translateX(-100%);
+    transition: transform var(--dur-slow) var(--ease-out);
+    pointer-events: none;
+  }
+
+  .btn-primary:hover:not(:disabled)::after {
+    transform: translateX(100%);
+  }
+
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold;
+    transition: background-color var(--dur-fast) var(--ease-out);
   }
 
   .chip-unpaid {
@@ -166,16 +244,240 @@
 
   .link {
     color: rgb(var(--primary));
-    @apply font-medium hover:underline;
+    @apply font-medium;
+    transition: opacity var(--dur-fast) var(--ease-out);
+  }
+
+  .link:hover {
+    @apply underline;
+    opacity: 0.82;
   }
 
   .table-head {
     @apply px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide;
     color: rgb(var(--text-muted));
   }
+
+  .row-hover {
+    transition: background-color var(--dur-fast) var(--ease-out);
+  }
+
+  .row-hover:hover {
+    background-color: rgb(var(--surface-2));
+  }
+
+  /* Skeleton block used by every loading.tsx. */
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    border-radius: 0.5rem;
+    background-color: rgb(var(--surface-2));
+  }
+
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgb(var(--border) / 0.85),
+      transparent
+    );
+    animation: shimmer 1.5s infinite;
+  }
+}
+
+/* ==================================================================== */
+/* Motion                                                               */
+/* ---------------------------------------------------------------------*/
+/* Only `transform` and `opacity` are animated, so every one of these    */
+/* runs on the compositor and cannot cause layout thrash.                */
+/* ==================================================================== */
+@layer utilities {
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 14px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes scale-in {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes slide-right {
+    from {
+      opacity: 0;
+      transform: translate3d(-12px, 0, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes grow-x {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes shimmer {
+    100% {
+      transform: translateX(100%);
+    }
+  }
+
+  @keyframes drift {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    33% {
+      transform: translate3d(3%, -4%, 0) scale(1.06);
+    }
+    66% {
+      transform: translate3d(-3%, 3%, 0) scale(0.96);
+    }
+  }
+
+  @keyframes pulse-ring {
+    0% {
+      opacity: 0.55;
+      transform: scale(0.85);
+    }
+    70%,
+    100% {
+      opacity: 0;
+      transform: scale(1.9);
+    }
+  }
+
+  @keyframes shake {
+    10%, 90% { transform: translate3d(-1px, 0, 0); }
+    20%, 80% { transform: translate3d(2px, 0, 0); }
+    30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+    40%, 60% { transform: translate3d(4px, 0, 0); }
+  }
+
+  @keyframes bar-sweep {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(400%);
+    }
+  }
+
+  /*
+   * Entrance animations are ADDITIVE: they are only defined inside
+   * `prefers-reduced-motion: no-preference`. Without that gate, an element
+   * carrying `animation-fill-mode: both` sits at opacity 0 until its
+   * animation runs — so anything that stopped animations from running
+   * (reduced-motion, a stylesheet that failed to apply, an old engine)
+   * would leave the page blank. This way the default state is visible and
+   * motion is the enhancement, never the thing content depends on.
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    .anim-fade-up {
+      animation: fade-up var(--dur-slow) var(--ease-out) both;
+    }
+
+    .anim-fade-in {
+      animation: fade-in var(--dur) var(--ease-out) both;
+    }
+
+    .anim-scale-in {
+      animation: scale-in var(--dur) var(--ease-spring) both;
+    }
+
+    .anim-slide-right {
+      animation: slide-right var(--dur) var(--ease-out) both;
+    }
+
+    .anim-grow-x {
+      transform-origin: left center;
+      animation: grow-x var(--dur-slow) var(--ease-out) both;
+    }
+
+    .anim-shake {
+      animation: shake 480ms var(--ease-in-out) both;
+    }
+
+    .anim-drift {
+      animation: drift 18s var(--ease-in-out) infinite;
+    }
+
+    .anim-pulse-ring {
+      animation: pulse-ring 2.4s var(--ease-out) infinite;
+    }
+
+    /*
+     * Staggered entrances. Elements set `--i` to their index; the delay is
+     * capped so the tail of a long list never sits there waiting.
+     */
+    .stagger {
+      animation-delay: calc(min(var(--i, 0), 14) * 38ms);
+    }
+
+    .stagger-fast {
+      animation-delay: calc(min(var(--i, 0), 18) * 22ms);
+    }
+  }
 }
 
 /* Keep the mobile tab bar clear of the home indicator. */
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ==================================================================== */
+/* Reduced motion — honour the OS setting completely.                   */
+/* ==================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  /* Entrance animations are already absent here (see the
+     no-preference gate above); this covers transitions and any
+     decorative loops. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .btn:hover:not(:disabled),
+  .card-hover:hover {
+    transform: none;
+  }
 }

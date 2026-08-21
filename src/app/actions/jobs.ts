@@ -40,7 +40,11 @@ async function readJobFields(
   if (amount < 0) return "Amount cannot be negative.";
 
   const customerId = await resolveCustomerId(formData, userId);
-  if (typeof customerId !== "string") return customerId.error;
+  if (typeof customerId !== "string") {
+    // Never let an unexpected shape here turn into a 500 — the form should
+    // always come back with something the user can read and act on.
+    return customerId?.error ?? "Could not work out which customer this job is for.";
+  }
 
   const paid = formData.get("paid") === "on" || formData.get("paid") === "true";
   const rawPaidDate = String(formData.get("paid_date") ?? "").trim();
@@ -76,7 +80,7 @@ async function resolveCustomerId(
       .select("id")
       .eq("id", existingId)
       .maybeSingle();
-    if (data) return data.id;
+    if (data?.id) return data.id;
   }
 
   const name = textOrNull(formData.get("customer_name"));
@@ -88,7 +92,7 @@ async function resolveCustomerId(
     .select("id")
     .ilike("name", likeLiteral(name))
     .maybeSingle();
-  if (match) return match.id;
+  if (match?.id) return match.id;
 
   const { data: created, error } = await supabase
     .from("customers")
@@ -104,9 +108,13 @@ async function resolveCustomerId(
         .select("id")
         .ilike("name", likeLiteral(name))
         .maybeSingle();
-      if (raced) return raced.id;
+      if (raced?.id) return raced.id;
     }
     return { error: `Could not save the customer: ${error.message}` };
+  }
+
+  if (!created?.id) {
+    return { error: "The customer was saved but no id came back. Try again." };
   }
 
   return created.id;

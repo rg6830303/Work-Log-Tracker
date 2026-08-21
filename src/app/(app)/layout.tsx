@@ -1,13 +1,16 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { SideNav, TabBar } from "@/components/Nav";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SetupNotice } from "@/components/SetupNotice";
+import { NavigationProgress } from "@/components/NavigationProgress";
 import { PlusIcon } from "@/components/icons";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { getUnpaidJobs } from "@/lib/queries";
-import { money } from "@/lib/format";
+import { money, initials } from "@/lib/format";
+import { emailToUsername } from "@/lib/username";
 import { summarize } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
@@ -24,29 +27,58 @@ export default async function AppLayout({
 
   const unpaid = await getUnpaidJobs();
   const owed = summarize(unpaid);
+  const username = emailToUsername(user.email) || "Account";
 
   return (
     <div className="flex min-h-screen">
+      <Suspense fallback={null}>
+        <NavigationProgress />
+      </Suspense>
+
       {/* Sidebar */}
-      <aside
-        className="surface sticky top-0 hidden h-screen w-64 shrink-0 border-r p-4 lg:flex lg:flex-col"
-      >
-        <Link href="/" className="mb-6 block px-2">
-          <p className="text-lg font-bold tracking-tight">Work Log</p>
-          <p className="muted text-xs">Hours, jobs & who owes you</p>
+      <aside className="surface sticky top-0 hidden h-screen w-64 shrink-0 border-r p-4 lg:flex lg:flex-col">
+        <Link
+          href="/"
+          className="anim-fade-in mb-6 flex items-center gap-2.5 px-2"
+        >
+          <span
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-sm font-black"
+            style={{
+              backgroundColor: "rgb(var(--primary))",
+              color: "rgb(var(--primary-fg))",
+            }}
+          >
+            WL
+          </span>
+          <span>
+            <span className="block text-base font-bold leading-tight tracking-tight">
+              Work Log
+            </span>
+            <span className="muted block whitespace-nowrap text-xs leading-tight">
+              Hours & money owed
+            </span>
+          </span>
         </Link>
 
         <SideNav owedCount={owed.unpaidCount} />
 
-        <Link href="/jobs/new" className="btn btn-primary mt-4">
+        <Link
+          href="/jobs/new"
+          className="btn btn-primary anim-fade-up mt-4"
+          style={{ animationDelay: "260ms" }}
+        >
           <PlusIcon className="h-4 w-4" /> Log a job
         </Link>
 
         <div className="mt-auto space-y-3 pt-6">
           {owed.outstanding > 0 && (
-            <div
-              className="rounded-lg p-3"
-              style={{ backgroundColor: "rgb(var(--danger-soft))" }}
+            <Link
+              href="/owed"
+              className="anim-fade-up block rounded-lg p-3 transition-transform hover:scale-[1.02]"
+              style={{
+                backgroundColor: "rgb(var(--danger-soft))",
+                animationDelay: "320ms",
+              }}
             >
               <p
                 className="text-xs font-semibold uppercase tracking-wide"
@@ -60,13 +92,24 @@ export default async function AppLayout({
               >
                 {money(owed.outstanding)}
               </p>
-            </div>
+            </Link>
           )}
 
           <div className="flex items-center justify-between gap-2">
-            <p className="muted truncate text-xs" title={user.email ?? ""}>
-              {user.email}
-            </p>
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+                style={{
+                  backgroundColor: "rgb(var(--primary-soft))",
+                  color: "rgb(var(--primary))",
+                }}
+              >
+                {initials(username)}
+              </span>
+              <span className="truncate text-sm font-semibold" title={username}>
+                {username}
+              </span>
+            </span>
             <ThemeToggle />
           </div>
 
@@ -81,8 +124,17 @@ export default async function AppLayout({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
         <header className="surface sticky top-0 z-30 flex items-center justify-between gap-3 border-b px-4 py-3 lg:hidden">
-          <Link href="/" className="font-bold tracking-tight">
-            Work Log
+          <Link href="/" className="flex items-center gap-2">
+            <span
+              className="flex h-7 w-7 items-center justify-center rounded-md text-[11px] font-black"
+              style={{
+                backgroundColor: "rgb(var(--primary))",
+                color: "rgb(var(--primary-fg))",
+              }}
+            >
+              WL
+            </span>
+            <span className="font-bold tracking-tight">Work Log</span>
           </Link>
           <div className="flex items-center gap-2">
             {owed.outstanding > 0 && (
@@ -91,6 +143,11 @@ export default async function AppLayout({
               </Link>
             )}
             <ThemeToggle />
+            <form action="/auth/signout" method="post">
+              <button type="submit" className="btn btn-sm" title="Sign out">
+                Out
+              </button>
+            </form>
           </div>
         </header>
 
@@ -102,10 +159,11 @@ export default async function AppLayout({
       {/* Mobile floating action + tab bar */}
       <Link
         href="/jobs/new"
-        className="fixed bottom-20 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full shadow-lg lg:hidden"
+        className="anim-scale-in fixed bottom-20 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full transition-transform active:scale-90 lg:hidden"
         style={{
           backgroundColor: "rgb(var(--primary))",
           color: "rgb(var(--primary-fg))",
+          boxShadow: "0 10px 26px -8px rgb(var(--primary) / 0.9)",
         }}
         aria-label="Log a job"
       >

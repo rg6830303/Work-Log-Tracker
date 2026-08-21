@@ -55,26 +55,40 @@ export default async function JobsPage({
       {/* Totals track the filters, so any slice of the log gets its own maths. */}
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard
+          index={0}
           label="Hours"
-          value={hoursNumber(totals.hours)}
+          amount={totals.hours}
+          format="hours"
           hint={plural(totals.jobCount, "job")}
         />
-        <StatCard label="Billed" value={money(totals.billed)} tone="primary" />
         <StatCard
+          index={1}
+          label="Billed"
+          amount={totals.billed}
+          format="money"
+          tone="primary"
+        />
+        <StatCard
+          index={2}
           label="Collected"
-          value={money(totals.collected)}
+          amount={totals.collected}
+          format="money"
           hint={`${totals.paidCount} paid`}
           tone="ok"
         />
         <StatCard
+          index={3}
           label="Still owed"
-          value={money(totals.outstanding)}
+          amount={totals.outstanding}
+          format="money"
           hint={`${totals.unpaidCount} unpaid`}
           tone={totals.outstanding > 0 ? "danger" : "default"}
         />
         <StatCard
+          index={4}
           label="Avg hours / job"
-          value={hoursNumber(totals.avgHoursPerJob)}
+          amount={totals.avgHoursPerJob}
+          format="hours"
           hint={
             totals.avgRate === null ? "No hours logged" : `${money(totals.avgRate)}/hr`
           }

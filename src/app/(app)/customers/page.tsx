@@ -6,6 +6,7 @@ import { getCustomers, getJobsInRange } from "@/lib/queries";
 import { ageLabel, formatDate, todayISO } from "@/lib/dates";
 import { hoursNumber, initials, money, plural } from "@/lib/format";
 import { customerBalances, EMPTY_TOTALS, type CustomerBalance } from "@/lib/stats";
+import { stagger } from "@/lib/motion";
 
 export const metadata: Metadata = { title: "Customers" };
 export const dynamic = "force-dynamic";
@@ -105,16 +106,17 @@ export default async function CustomersPage({
         />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {rows.map((row) => (
+          {rows.map((row, index) => (
             <li key={row.customerId}>
               <Link
                 href={`/customers/${row.customerId}`}
-                className="card block h-full p-4 transition hover:shadow-md"
-                style={
-                  row.totals.outstanding > 0
+                className="card card-hover anim-fade-up stagger-fast block h-full p-4"
+                style={{
+                  ...stagger(index),
+                  ...(row.totals.outstanding > 0
                     ? { borderColor: "rgb(var(--danger) / 0.4)" }
-                    : undefined
-                }
+                    : {}),
+                }}
               >
                 <div className="flex items-center gap-3">
                   <span

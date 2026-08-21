@@ -131,32 +131,41 @@ export default async function DashboardPage({
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         <StatCard
+          index={0}
           label="Hours logged"
-          value={hoursNumber(periodTotals.hours)}
+          amount={periodTotals.hours}
+          format="hours"
           hint={`${plural(periodTotals.jobCount, "job")} ${noun}`}
         />
         <StatCard
+          index={1}
           label="Billed"
-          value={money(periodTotals.billed)}
+          amount={periodTotals.billed}
+          format="money"
           hint={`${money(periodTotals.collected)} collected`}
           tone="primary"
         />
         <StatCard
+          index={2}
           label="Avg hours / job"
-          value={hoursNumber(periodTotals.avgHoursPerJob)}
+          amount={periodTotals.avgHoursPerJob}
+          format="hours"
           hint={`${money(periodTotals.avgBilledPerJob)} average job`}
         />
         <StatCard
+          index={3}
           label="Avg rate"
-          value={
-            periodTotals.avgRate === null ? "—" : `${money(periodTotals.avgRate)}`
-          }
+          value={periodTotals.avgRate === null ? "—" : undefined}
+          amount={periodTotals.avgRate ?? undefined}
+          format={periodTotals.avgRate === null ? undefined : "money"}
           hint="Billed ÷ hours"
           tone="ok"
         />
         <StatCard
+          index={4}
           label="Unpaid"
-          value={money(periodTotals.outstanding)}
+          amount={periodTotals.outstanding}
+          format="money"
           hint={`${plural(periodTotals.unpaidCount, "job")} ${noun}`}
           tone={periodTotals.outstanding > 0 ? "danger" : "default"}
         />

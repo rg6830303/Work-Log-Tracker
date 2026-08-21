@@ -49,6 +49,20 @@ Vercel.
 - Sort by job date, customer name, amount, hours or entry order, in either
   direction — click a column header or use the dropdown
 
+**The feel of it**
+
+- Staggered entrances, a navigation progress bar, count-up totals and
+  growing report bars — all CSS transforms and opacity, so they run on the
+  compositor and never block scrolling
+- Shape-matched loading skeletons on every route, so moving between tabs
+  never flashes a blank page or shifts the layout when data lands
+- Light and dark themes, remembered per device and applied before first
+  paint so there is no flash of the wrong one
+- Full `prefers-reduced-motion` support: entrance animations are defined
+  only inside `prefers-reduced-motion: no-preference`, so the page is
+  legible with motion switched off and can never be left invisible by an
+  animation that did not run
+
 ---
 
 ## Deploying it
@@ -102,14 +116,32 @@ them, redeploy.
 
 Without this, confirmation emails link back to `localhost`.
 
-### 6. Sign up
+### 6. Create your login
 
-Open the deployed URL and create an account. By default Supabase sends a
-confirmation email; click the link, then sign in.
+Run [`supabase/provision-user.sql`](supabase/provision-user.sql) in the SQL
+Editor. It creates the account directly in the database — already
+confirmed, so there is no email to click.
 
-*Want to skip that?* **Authentication → Providers → Email** → turn off
-**Confirm email**. Fine for a single-user tool, and it means you can sign
-in immediately.
+The username and password are set at the top of that file; edit them before
+running it if you want something different:
+
+```sql
+v_username text := 'Jake';
+v_password text := 'Jake@WorkLog2026!';
+```
+
+Re-running the script resets the password rather than failing, which is how
+you change it later.
+
+**There is deliberately no public signup form.** A deployment lives on a
+public URL, and a signup form on it would let anyone create an account in
+your database. Accounts come from this script instead.
+
+> **How the username works.** Supabase Auth identifies people by email, so
+> the app maps `Jake` to `jake@worklogtracker.app` behind the scenes.
+> Nothing is ever sent to that address; it is only an identifier. The
+> domain is set by `NEXT_PUBLIC_USERNAME_DOMAIN` and must match the
+> `v_domain` in the script.
 
 ### 7. Optional: sample data
 

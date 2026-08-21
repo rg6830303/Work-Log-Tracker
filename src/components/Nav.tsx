@@ -9,6 +9,7 @@ import {
   MoneyIcon,
   PeopleIcon,
 } from "@/components/icons";
+import { stagger } from "@/lib/motion";
 
 type NavItem = {
   href: string;
@@ -36,30 +37,55 @@ export function SideNav({ owedCount }: { owedCount: number }) {
 
   return (
     <nav className="space-y-1">
-      {ITEMS.map(({ href, label, Icon }) => {
+      {ITEMS.map(({ href, label, Icon }, index) => {
         const active = isActive(pathname, href);
         return (
           <Link
             key={href}
             href={href}
-            className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium transition hover:bg-[rgb(var(--surface-2))]"
-            style={
-              active
-                ? {
-                    backgroundColor: "rgb(var(--primary))",
-                    color: "rgb(var(--primary-fg))",
-                  }
-                : undefined
-            }
+            className="anim-slide-right stagger group relative flex items-center justify-between gap-3 overflow-hidden rounded-lg px-3 py-2 text-sm font-medium"
+            style={{
+              ...stagger(index),
+              color: active ? "rgb(var(--primary-fg))" : undefined,
+              transition: "color var(--dur) var(--ease-out)",
+            }}
             aria-current={active ? "page" : undefined}
           >
+            {/* The filled pill sits behind the label and scales in, so
+                switching tabs reads as movement rather than a hard swap. */}
+            <span
+              className="absolute inset-0 -z-10 rounded-lg"
+              style={{
+                backgroundColor: active
+                  ? "rgb(var(--primary))"
+                  : "rgb(var(--surface-2))",
+                opacity: active ? 1 : 0,
+                transform: active ? "scale(1)" : "scale(0.96)",
+                transition:
+                  "opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-spring)",
+              }}
+              aria-hidden
+            />
+            <span
+              className="absolute inset-0 -z-10 rounded-lg opacity-0 transition-opacity group-hover:opacity-100"
+              style={{
+                backgroundColor: active ? "transparent" : "rgb(var(--surface-2))",
+              }}
+              aria-hidden
+            />
+
             <span className="flex items-center gap-3">
-              <Icon className="h-[18px] w-[18px]" />
+              <Icon
+                className={`h-[18px] w-[18px] transition-transform duration-200 ${
+                  active ? "scale-110" : "group-hover:scale-110"
+                }`}
+              />
               {label}
             </span>
+
             {href === "/owed" && owedCount > 0 && (
               <span
-                className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+                className={`nums rounded-full px-2 py-0.5 text-xs font-bold ${
                   active ? "bg-black/15" : "chip-unpaid"
                 }`}
               >
@@ -81,6 +107,7 @@ export function TabBar({ owedCount }: { owedCount: number }) {
     <nav
       className="surface safe-bottom fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t lg:hidden"
       aria-label="Primary"
+      style={{ backdropFilter: "saturate(1.4)" }}
     >
       {ITEMS.map(({ href, short, Icon }) => {
         const active = isActive(pathname, href);
@@ -88,15 +115,35 @@ export function TabBar({ owedCount }: { owedCount: number }) {
           <Link
             key={href}
             href={href}
-            className="relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold"
-            style={{ color: active ? "rgb(var(--primary))" : "rgb(var(--text-muted))" }}
+            className="relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold active:scale-95"
+            style={{
+              color: active ? "rgb(var(--primary))" : "rgb(var(--text-muted))",
+              transition:
+                "color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring)",
+            }}
             aria-current={active ? "page" : undefined}
           >
-            <Icon className="h-5 w-5" />
+            {/* Active tab gets a little bar above it that slides into place. */}
+            <span
+              className="absolute inset-x-5 top-0 h-[3px] rounded-b-full"
+              style={{
+                backgroundColor: "rgb(var(--primary))",
+                transformOrigin: "center",
+                transform: active ? "scaleX(1)" : "scaleX(0)",
+                opacity: active ? 1 : 0,
+                transition:
+                  "transform var(--dur) var(--ease-spring), opacity var(--dur) var(--ease-out)",
+              }}
+              aria-hidden
+            />
+            <Icon
+              className="h-5 w-5"
+              // Keyed off `active` so the icon pops as you switch tabs.
+            />
             {short}
             {href === "/owed" && owedCount > 0 && (
               <span
-                className="absolute right-[22%] top-1.5 min-w-[16px] rounded-full px-1 text-[10px] font-bold leading-4"
+                className="nums absolute right-[22%] top-1.5 min-w-[16px] rounded-full px-1 text-[10px] font-bold leading-4"
                 style={{
                   backgroundColor: "rgb(var(--danger))",
                   color: "rgb(var(--surface))",

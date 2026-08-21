@@ -60,12 +60,26 @@ export default async function CustomerPage({
       />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatCard label="Hours" value={hoursNumber(totals.hours)} />
-        <StatCard label="Billed" value={money(totals.billed)} tone="primary" />
-        <StatCard label="Collected" value={money(totals.collected)} tone="ok" />
+        <StatCard index={0} label="Hours" amount={totals.hours} format="hours" />
         <StatCard
+          index={1}
+          label="Billed"
+          amount={totals.billed}
+          format="money"
+          tone="primary"
+        />
+        <StatCard
+          index={2}
+          label="Collected"
+          amount={totals.collected}
+          format="money"
+          tone="ok"
+        />
+        <StatCard
+          index={3}
           label="Owes you"
-          value={money(totals.outstanding)}
+          amount={totals.outstanding}
+          format="money"
           hint={
             totals.unpaidCount
               ? `${plural(totals.unpaidCount, "unpaid job")}`
@@ -74,8 +88,11 @@ export default async function CustomerPage({
           tone={totals.outstanding > 0 ? "danger" : "default"}
         />
         <StatCard
+          index={4}
           label="Avg rate"
-          value={totals.avgRate === null ? "—" : money(totals.avgRate)}
+          value={totals.avgRate === null ? "—" : undefined}
+          amount={totals.avgRate ?? undefined}
+          format={totals.avgRate === null ? undefined : "money"}
           hint={`${hoursNumber(totals.avgHoursPerJob)} hrs / job`}
         />
       </div>

@@ -14,6 +14,7 @@ import {
 } from "@/lib/dates";
 import { hoursNumber, money, plural } from "@/lib/format";
 import { groupByPeriod, summarize } from "@/lib/stats";
+import { stagger } from "@/lib/motion";
 import type { PeriodKey } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Reports" };
@@ -106,20 +107,38 @@ export default async function ReportsPage({
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard
+          index={0}
           label="Hours"
-          value={hoursNumber(totals.hours)}
+          amount={totals.hours}
+          format="hours"
           hint={plural(totals.jobCount, "job")}
         />
-        <StatCard label="Billed" value={money(totals.billed)} tone="primary" />
-        <StatCard label="Collected" value={money(totals.collected)} tone="ok" />
         <StatCard
+          index={1}
+          label="Billed"
+          amount={totals.billed}
+          format="money"
+          tone="primary"
+        />
+        <StatCard
+          index={2}
+          label="Collected"
+          amount={totals.collected}
+          format="money"
+          tone="ok"
+        />
+        <StatCard
+          index={3}
           label="Still owed"
-          value={money(totals.outstanding)}
+          amount={totals.outstanding}
+          format="money"
           tone={totals.outstanding > 0 ? "danger" : "default"}
         />
         <StatCard
+          index={4}
           label={`Avg per ${unit}`}
-          value={money(buckets.length ? totals.billed / buckets.length : 0)}
+          amount={buckets.length ? totals.billed / buckets.length : 0}
+          format="money"
           hint={
             totals.avgRate === null
               ? "No hours logged"
@@ -158,7 +177,7 @@ export default async function ReportsPage({
                 </tr>
               </thead>
               <tbody className="divide-row">
-                {buckets.map((bucket) => {
+                {buckets.map((bucket, index) => {
                   const bucketFrom =
                     period === "week"
                       ? bucket.key
@@ -174,7 +193,8 @@ export default async function ReportsPage({
                   return (
                     <tr
                       key={bucket.key}
-                      className="transition hover:bg-[rgb(var(--surface-2))]"
+                      className="row-hover anim-fade-up stagger-fast"
+                      style={stagger(index)}
                     >
                       <td className="px-3 py-3 font-semibold">
                         <Link
@@ -220,20 +240,28 @@ export default async function ReportsPage({
                       </td>
                       <td className="px-3 py-3">
                         {/* Bar length is billing volume; the green part is
-                            what has actually landed in your pocket. */}
+                            what has actually landed in your pocket. Both
+                            fills grow with scaleX, which the compositor
+                            handles on its own thread. */}
                         <div
-                          className="h-2.5 overflow-hidden rounded-full"
-                          style={{
-                            width: `${Math.max(width, 3)}%`,
-                            backgroundColor: "rgb(var(--danger))",
-                          }}
+                          className="relative h-2.5 w-full overflow-hidden rounded-full"
+                          style={{ backgroundColor: "rgb(var(--surface-2))" }}
                           title={`${money(bucket.totals.collected)} collected of ${money(bucket.totals.billed)}`}
                         >
                           <div
-                            className="h-full rounded-full"
+                            className="anim-grow-x absolute inset-y-0 left-0 rounded-full"
                             style={{
-                              width: `${paidShare}%`,
+                              width: `${Math.max(width, 3)}%`,
+                              backgroundColor: "rgb(var(--danger))",
+                              animationDelay: `${Math.min(index, 12) * 45}ms`,
+                            }}
+                          />
+                          <div
+                            className="anim-grow-x absolute inset-y-0 left-0 rounded-full"
+                            style={{
+                              width: `${(Math.max(width, 3) * paidShare) / 100}%`,
                               backgroundColor: "rgb(var(--ok))",
+                              animationDelay: `${Math.min(index, 12) * 45 + 120}ms`,
                             }}
                           />
                         </div>

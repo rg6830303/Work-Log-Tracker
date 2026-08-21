@@ -5,6 +5,7 @@ import { PaidChip } from "@/components/ui";
 import { CheckIcon, MapPinIcon, UndoIcon } from "@/components/icons";
 import { ageLabel, daysBetween, formatDate, todayISO } from "@/lib/dates";
 import { hoursNumber, money, rateLabel } from "@/lib/format";
+import { stagger } from "@/lib/motion";
 import type { JobWithCustomer, SortDir, SortKey } from "@/lib/types";
 
 /** How old an unpaid job has to be before it gets an "overdue" flag. */
@@ -57,7 +58,7 @@ export function JobsTable({
             </tr>
           </thead>
           <tbody className="divide-row">
-            {jobs.map((job) => {
+            {jobs.map((job, index) => {
               const overdue =
                 !job.paid && Number(job.amount) > 0 &&
                 daysBetween(job.job_date, today) >= OVERDUE_DAYS;
@@ -65,12 +66,13 @@ export function JobsTable({
               return (
                 <tr
                   key={job.id}
-                  className="align-top transition hover:bg-[rgb(var(--surface-2))]"
-                  style={
-                    job.paid
-                      ? undefined
-                      : { boxShadow: "inset 3px 0 0 0 rgb(var(--danger))" }
-                  }
+                  className="row-hover anim-fade-up stagger-fast align-top"
+                  style={{
+                    ...stagger(index),
+                    ...(job.paid
+                      ? {}
+                      : { boxShadow: "inset 3px 0 0 0 rgb(var(--danger))" }),
+                  }}
                 >
                   <td className="px-3 py-3">
                     <PaidChip paid={job.paid} />
@@ -132,7 +134,7 @@ export function JobsTable({
 
       {/* Mobile: cards. */}
       <ul className="space-y-3 md:hidden">
-        {jobs.map((job) => {
+        {jobs.map((job, index) => {
           const overdue =
             !job.paid && Number(job.amount) > 0 &&
             daysBetween(job.job_date, today) >= OVERDUE_DAYS;
@@ -140,12 +142,13 @@ export function JobsTable({
           return (
             <li
               key={job.id}
-              className="card p-4"
-              style={
-                job.paid
-                  ? undefined
-                  : { boxShadow: "inset 3px 0 0 0 rgb(var(--danger))" }
-              }
+              className="card card-hover anim-fade-up stagger-fast p-4"
+              style={{
+                ...stagger(index),
+                ...(job.paid
+                  ? {}
+                  : { boxShadow: "inset 3px 0 0 0 rgb(var(--danger))" }),
+              }}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
