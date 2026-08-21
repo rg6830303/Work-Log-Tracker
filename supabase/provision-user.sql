@@ -11,6 +11,13 @@
 -- an email address (`<username>@worklogtracker.app`) because Supabase Auth
 -- is email-based. Change USERNAME/PASSWORD below to whatever you want —
 -- just keep the domain matching NEXT_PUBLIC_USERNAME_DOMAIN in the app.
+--
+-- !! CHANGE THE PASSWORD BELOW !!
+-- The value committed here is a starter credential so the app works the
+-- moment you deploy it. It is in version control, which means it is not a
+-- secret: anyone who can read this repository can read it. Set your own
+-- before the log holds anything you care about, and run this file again —
+-- re-running resets the password rather than failing.
 -- =====================================================================
 
 do $$

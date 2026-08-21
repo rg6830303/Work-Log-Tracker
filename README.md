@@ -133,6 +133,11 @@ v_password text := 'Jake@WorkLog2026!';
 Re-running the script resets the password rather than failing, which is how
 you change it later.
 
+> **Change the password.** The value committed in that file is a starter
+> credential so the app works the moment it is deployed. It lives in version
+> control, so it is not a secret — anyone who can read this repository can
+> read it. Set your own and re-run the script.
+
 **There is deliberately no public signup form.** A deployment lives on a
 public URL, and a signup form on it would let anyone create an account in
 your database. Accounts come from this script instead.
@@ -150,6 +155,13 @@ To see the screens populated before you have logged anything real, run
 up. It attaches a handful of jobs to your account. Delete them whenever.
 
 ---
+
+## The tutorial
+
+[`docs/tutorial.html`](docs/tutorial.html) is a standalone field guide —
+open it in any browser. It covers logging a job, chasing unpaid work, what
+each screen answers, and how every total is derived, with diagrams of the
+job lifecycle and where the numbers come from.
 
 ## Running it locally
 
