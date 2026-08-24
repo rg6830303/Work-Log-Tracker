@@ -87,29 +87,48 @@ check() {
   fi
 }
 
-check "customers and jobs tables exist" \
+check "all five tables exist" \
   "$(query "select count(*) from information_schema.tables
-            where table_schema='public' and table_name in ('customers','jobs');")" "2"
+            where table_schema='public'
+              and table_name in ('customers','jobs','expenses','media','user_settings');")" "5"
 
-check "row-level security is enabled on both" \
+check "row-level security is enabled on every one of them" \
   "$(query "select count(*) from pg_tables
-            where schemaname='public' and tablename in ('customers','jobs') and rowsecurity;")" "2"
+            where schemaname='public'
+              and tablename in ('customers','jobs','expenses','media','user_settings')
+              and rowsecurity;")" "5"
 
 check "access policies are in place" \
   "$(query "select count(*) from pg_policies
-            where schemaname='public' and tablename in ('customers','jobs');")" "2"
+            where schemaname='public'
+              and tablename in ('customers','jobs','expenses','media','user_settings');")" "5"
 
 check "paid-date and updated-at triggers are installed" \
   "$(query "select count(*) from pg_trigger t
             join pg_class c on c.oid = t.tgrelid
             join pg_namespace n on n.oid = c.relnamespace
-            where n.nspname='public' and not t.tgisinternal;")" "3"
+            where n.nspname='public' and not t.tgisinternal;")" "5"
 
 check "indexes for the unpaid-first and date queries exist" \
   "$(query "select count(*) from pg_indexes
             where schemaname='public'
               and indexname in ('jobs_user_date_idx','jobs_user_unpaid_idx',
-                                'jobs_user_paid_idx','customers_user_name_key');")" "4"
+                                'jobs_user_paid_idx','customers_user_name_live_key',
+                                'expenses_user_date_idx','media_job_idx');")" "6"
+
+check "the auto-delete functions exist" \
+  "$(query "select count(*) from pg_proc p
+            join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname='public'
+              and p.proname in ('sweep_customers','customers_due_for_archive',
+                                'retention_interval');")" "3"
+
+# A customer sitting in the Trash must not block that name being reused.
+check "the customer-name index is scoped to live rows" \
+  "$(query "select count(*) from pg_indexes
+            where schemaname='public'
+              and indexname='customers_user_name_live_key'
+              and indexdef ilike '%deleted_at IS NULL%';")" "1"
 
 if [ "$PROVISION_USER" = "true" ]; then
   check "the sign-in account exists and is confirmed" \
@@ -129,7 +148,9 @@ fi
 
 jobs_count="$(query "select count(*) from public.jobs;")"
 customers_count="$(query "select count(*) from public.customers;")"
-printf '\n    rows present: %s customer(s), %s job(s)\n' "$customers_count" "$jobs_count"
+expenses_count="$(query "select count(*) from public.expenses;")"
+printf '\n    rows present: %s customer(s), %s job(s), %s expense(s)\n' \
+  "$customers_count" "$jobs_count" "$expenses_count"
 
 if [ "$failures" -gt 0 ]; then
   printf '\n\033[31m%s check(s) failed — the database is not ready.\033[0m\n' "$failures"

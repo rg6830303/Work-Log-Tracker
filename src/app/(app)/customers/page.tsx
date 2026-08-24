@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { PlusIcon } from "@/components/icons";
-import { getCustomers, getJobsInRange } from "@/lib/queries";
+import { PinIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { getArchivedCustomers, getCustomers, getJobsInRange } from "@/lib/queries";
 import { ageLabel, formatDate, todayISO } from "@/lib/dates";
 import { hoursNumber, initials, money, plural } from "@/lib/format";
 import { customerBalances, EMPTY_TOTALS, type CustomerBalance } from "@/lib/stats";
@@ -27,10 +27,14 @@ export default async function CustomersPage({
     ? (searchParams.sort as string)
     : "owed";
 
-  const [customers, jobs] = await Promise.all([
+  const [customers, jobs, archived] = await Promise.all([
     getCustomers(),
     getJobsInRange(),
+    getArchivedCustomers(),
   ]);
+
+  // Pinned state lives on the customer row, not on the rolled-up balance.
+  const pinnedById = new Map(customers.map((c) => [c.id, c.pinned]));
 
   const balancesById = new Map(
     customerBalances(jobs).map((balance) => [balance.customerId, balance]),
@@ -52,6 +56,11 @@ export default async function CustomersPage({
   );
 
   rows.sort((a, b) => {
+    // Pinned customers stay at the top whatever the sort.
+    const aPinned = pinnedById.get(a.customerId) ?? false;
+    const bPinned = pinnedById.get(b.customerId) ?? false;
+    if (aPinned !== bPinned) return aPinned ? -1 : 1;
+
     switch (sort) {
       case "name":
         return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
@@ -76,9 +85,16 @@ export default async function CustomersPage({
         title="Customers"
         subtitle={`${plural(rows.length, "customer")} on the books`}
         actions={
-          <Link href="/customers/new" className="btn btn-primary">
-            <PlusIcon className="h-4 w-4" /> Add customer
-          </Link>
+          <>
+            {archived.length > 0 && (
+              <Link href="/customers/trash" className="btn">
+                <TrashIcon className="h-4 w-4" /> Trash ({archived.length})
+              </Link>
+            )}
+            <Link href="/customers/new" className="btn btn-primary">
+              <PlusIcon className="h-4 w-4" /> Add customer
+            </Link>
+          </>
         }
       />
 
@@ -129,7 +145,15 @@ export default async function CustomersPage({
                     {initials(row.name)}
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate font-semibold">{row.name}</p>
+                    <p className="flex items-center gap-1.5 truncate font-semibold">
+                      {pinnedById.get(row.customerId) && (
+                        <PinIcon
+                          className="h-3.5 w-3.5 shrink-0"
+                          // Pinned customers are never auto-archived.
+                        />
+                      )}
+                      {row.name}
+                    </p>
                     <p className="muted truncate text-xs">
                       {row.lastJobDate
                         ? `Last job ${formatDate(row.lastJobDate)}`

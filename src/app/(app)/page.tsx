@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { JobsTable } from "@/components/JobsTable";
 import { EmptyState, PageHeader, SectionTitle, StatCard } from "@/components/ui";
-import { PlusIcon } from "@/components/icons";
-import { getJobsInRange, getUnpaidJobs } from "@/lib/queries";
+import { ChartIcon, PlusIcon, ReceiptIcon, TruckIcon } from "@/components/icons";
+import { getExpensesInRange, getJobsInRange, getUnpaidJobs } from "@/lib/queries";
 import {
   endOfPeriod,
   formatDate,
@@ -10,7 +10,13 @@ import {
   todayISO,
 } from "@/lib/dates";
 import { hoursNumber, money, plural } from "@/lib/format";
-import { customerBalances, summarize, unpaidOldestFirst } from "@/lib/stats";
+import {
+  customerBalances,
+  profit,
+  summarize,
+  summarizeExpenses,
+  unpaidOldestFirst,
+} from "@/lib/stats";
 import type { PeriodKey } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -36,12 +42,15 @@ export default async function DashboardPage({
   const from = startOfPeriod(today, period);
   const to = endOfPeriod(today, period);
 
-  const [periodJobs, unpaidJobs] = await Promise.all([
+  const [periodJobs, unpaidJobs, periodExpenses] = await Promise.all([
     getJobsInRange(from, to),
     getUnpaidJobs(),
+    getExpensesInRange(from, to),
   ]);
 
   const periodTotals = summarize(periodJobs);
+  const periodSpend = summarizeExpenses(periodExpenses);
+  const periodProfit = profit(periodTotals, periodSpend);
   const owed = summarize(unpaidJobs);
   const debtors = customerBalances(unpaidJobs);
   const chasing = unpaidOldestFirst(unpaidJobs).slice(0, 5);
@@ -129,7 +138,7 @@ export default async function DashboardPage({
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-6">
         <StatCard
           index={0}
           label="Hours logged"
@@ -163,12 +172,34 @@ export default async function DashboardPage({
         />
         <StatCard
           index={4}
-          label="Unpaid"
-          amount={periodTotals.outstanding}
+          label="Spent"
+          amount={periodSpend.spent}
           format="money"
-          hint={`${plural(periodTotals.unpaidCount, "job")} ${noun}`}
-          tone={periodTotals.outstanding > 0 ? "danger" : "default"}
+          hint={`${plural(periodSpend.count, "expense")} ${noun}`}
+          tone={periodSpend.spent > 0 ? "danger" : "default"}
         />
+        <StatCard
+          index={5}
+          label="Left over"
+          amount={periodProfit.net}
+          format="money"
+          hint="Collected minus what you spent"
+          tone={periodProfit.net >= 0 ? "ok" : "danger"}
+        />
+      </div>
+
+      {/* Reports, Taxes and Expenses do not fit in the phone tab bar, so
+          they get a row of shortcuts here where they are easy to reach. */}
+      <div className="mt-4 grid grid-cols-3 gap-3">
+        <Link href="/expenses" className="card card-hover flex items-center gap-2 p-3 text-sm font-semibold">
+          <ReceiptIcon className="h-4 w-4 shrink-0" /> Expenses
+        </Link>
+        <Link href="/reports" className="card card-hover flex items-center gap-2 p-3 text-sm font-semibold">
+          <ChartIcon className="h-4 w-4 shrink-0" /> Reports
+        </Link>
+        <Link href="/taxes" className="card card-hover flex items-center gap-2 p-3 text-sm font-semibold">
+          <TruckIcon className="h-4 w-4 shrink-0" /> Taxes
+        </Link>
       </div>
 
       {chasing.length > 0 && (

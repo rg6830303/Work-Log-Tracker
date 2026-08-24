@@ -144,3 +144,179 @@ begin
 
   raise notice 'check and uniqueness constraints hold';
 end $$;
+
+-- =====================================================================
+-- The tables added after the first release: expenses, media and
+-- user_settings. A new table with RLS enabled but no policy reads as
+-- empty rather than as an error, so "it returned nothing" is not proof of
+-- anything — each one is written to as its owner first, then read as
+-- somebody else.
+-- =====================================================================
+do $$
+declare
+  owner_id    uuid;
+  intruder_id uuid := '22222222-2222-2222-2222-222222222222';
+  a_job       uuid;
+  seen        int;
+  affected    int;
+  blocked     boolean;
+begin
+  select id into owner_id from auth.users where id <> intruder_id limit 1;
+  select id into a_job from public.jobs where user_id = owner_id limit 1;
+
+  ----------------------------------------------------------------------
+  -- As the owner: create one of each.
+  ----------------------------------------------------------------------
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', owner_id::text, true);
+
+  insert into public.expenses (user_id, job_id, expense_date, category, amount, vendor)
+  values (owner_id, a_job, current_date, 'materials', 128.40, 'City Plumbing Supply');
+
+  insert into public.media (user_id, job_id, storage_path, mime_type, size_bytes)
+  values (owner_id, a_job, owner_id::text || '/' || a_job::text || '/test.jpg',
+          'image/jpeg', 90000);
+
+  insert into public.user_settings (user_id, customer_retention, require_address)
+  values (owner_id, 'year', true)
+  on conflict (user_id) do update set customer_retention = 'year';
+
+  select count(*) into seen from public.expenses;
+  if seen = 0 then
+    raise exception 'Owner cannot see their own expense — the policy is too strict';
+  end if;
+
+  select count(*) into seen from public.user_settings;
+  if seen <> 1 then
+    raise exception 'Owner should see exactly 1 settings row, saw %', seen;
+  end if;
+  raise notice 'owner can read their own expenses, media and settings';
+
+  ----------------------------------------------------------------------
+  -- As somebody else: none of it is visible or writable.
+  ----------------------------------------------------------------------
+  perform set_config('request.jwt.claim.sub', intruder_id::text, true);
+
+  select count(*) into seen from public.expenses;
+  if seen <> 0 then
+    raise exception 'LEAK: another account can read % expense(s)', seen;
+  end if;
+
+  select count(*) into seen from public.media;
+  if seen <> 0 then
+    raise exception 'LEAK: another account can read % photo(s)', seen;
+  end if;
+
+  select count(*) into seen from public.user_settings;
+  if seen <> 0 then
+    raise exception 'LEAK: another account can read % settings row(s)', seen;
+  end if;
+
+  update public.expenses set amount = 1;
+  get diagnostics affected = row_count;
+  if affected <> 0 then
+    raise exception 'LEAK: another account updated % expense(s)', affected;
+  end if;
+
+  delete from public.media;
+  get diagnostics affected = row_count;
+  if affected <> 0 then
+    raise exception 'LEAK: another account deleted % photo(s)', affected;
+  end if;
+
+  blocked := false;
+  begin
+    insert into public.expenses (user_id, expense_date, category, amount)
+    values (owner_id, current_date, 'tools', 999);
+  exception
+    when insufficient_privilege then blocked := true;
+  end;
+  if not blocked then
+    raise exception 'LEAK: another account inserted an expense owned by someone else';
+  end if;
+
+  reset role;
+  raise notice 'expenses, media and settings are private to their owner';
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Constraints and behaviour the app leans on.
+-- ---------------------------------------------------------------------
+do $$
+declare
+  owner_id uuid;
+  a_job    uuid;
+  rejected boolean;
+  archived int;
+  still    int;
+begin
+  select id into owner_id from auth.users
+    where id <> '22222222-2222-2222-2222-222222222222' limit 1;
+  select id into a_job from public.jobs where user_id = owner_id limit 1;
+
+  -- A photo must hang off exactly one thing, never both and never neither.
+  rejected := false;
+  begin
+    insert into public.media (user_id, storage_path) values (owner_id, 'x/y/none.jpg');
+  exception when check_violation then rejected := true;
+  end;
+  if not rejected then
+    raise exception 'A photo attached to nothing was accepted';
+  end if;
+
+  rejected := false;
+  begin
+    insert into public.media (user_id, job_id, expense_id, storage_path)
+    select owner_id, a_job, e.id, 'x/y/both.jpg' from public.expenses e limit 1;
+  exception when check_violation then rejected := true;
+  end;
+  if not rejected then
+    raise exception 'A photo attached to both a job and an expense was accepted';
+  end if;
+
+  -- An unknown category must not be storable.
+  rejected := false;
+  begin
+    insert into public.expenses (user_id, expense_date, category, amount)
+    values (owner_id, current_date, 'not-a-real-category', 10);
+  exception when check_violation then rejected := true;
+  end;
+  if not rejected then
+    raise exception 'An unknown expense category was accepted';
+  end if;
+
+  raise notice 'expense and media constraints hold';
+
+  ----------------------------------------------------------------------
+  -- The whole point of the auto-delete design: archiving a customer must
+  -- never remove their jobs. This is the assertion that would catch a
+  -- future change turning the soft delete back into a real one.
+  ----------------------------------------------------------------------
+  select count(*) into still from public.jobs where user_id = owner_id;
+
+  update public.customers set deleted_at = now()
+   where user_id = owner_id
+     and id = (select customer_id from public.jobs where user_id = owner_id limit 1);
+  get diagnostics archived = row_count;
+
+  if archived = 0 then
+    raise exception 'Could not archive a customer for the test';
+  end if;
+
+  if (select count(*) from public.jobs where user_id = owner_id) <> still then
+    raise exception 'Archiving a customer destroyed job history — % jobs became %',
+      still, (select count(*) from public.jobs where user_id = owner_id);
+  end if;
+
+  -- ...and the name is free to use again while the old one sits in Trash.
+  insert into public.customers (user_id, name)
+  select owner_id, c.name from public.customers c
+   where c.user_id = owner_id and c.deleted_at is not null limit 1;
+
+  raise notice 'archiving keeps job history intact and frees the name';
+
+  -- Put it back so the rest of the suite sees the seeded state.
+  delete from public.customers where user_id = owner_id and deleted_at is null
+    and id not in (select customer_id from public.jobs);
+  update public.customers set deleted_at = null where user_id = owner_id;
+end $$;

@@ -5,10 +5,10 @@ import { SideNav, TabBar } from "@/components/Nav";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SetupNotice } from "@/components/SetupNotice";
 import { NavigationProgress } from "@/components/NavigationProgress";
-import { PlusIcon } from "@/components/icons";
+import { PlusIcon, SettingsIcon } from "@/components/icons";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getCurrentUser } from "@/lib/supabase/server";
-import { getUnpaidJobs } from "@/lib/queries";
+import { getUnpaidJobs, sweepIfDue } from "@/lib/queries";
 import { money, initials } from "@/lib/format";
 import { displayName } from "@/lib/username";
 import { summarize } from "@/lib/stats";
@@ -24,6 +24,12 @@ export default async function AppLayout({
 
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+
+  // Auto-delete runs from here rather than a cron job: this layout renders
+  // on every page, and sweepIfDue() throttles itself to once a day. That
+  // keeps the whole feature inside the user's own session, with no
+  // scheduled function and no service-role key anywhere.
+  await sweepIfDue();
 
   const unpaid = await getUnpaidJobs();
   const owed = summarize(unpaid);
@@ -142,6 +148,9 @@ export default async function AppLayout({
                 {money(owed.outstanding)} owed
               </Link>
             )}
+            <Link href="/settings" className="btn btn-sm" title="Settings">
+              <SettingsIcon className="h-4 w-4" />
+            </Link>
             <ThemeToggle />
             <form action="/auth/signout" method="post">
               <button type="submit" className="btn btn-sm" title="Sign out">

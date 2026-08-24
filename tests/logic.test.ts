@@ -17,14 +17,31 @@ import {
 import {
   agingBuckets,
   customerBalances,
+  expensesByCategory,
+  expensesForJob,
   groupByPeriod,
+  groupExpensesByPeriod,
+  profit,
   sortJobs,
   summarize,
+  summarizeExpenses,
 } from "@/lib/stats";
+import {
+  EXPENSE_CATEGORY_KEYS,
+  categoryDef,
+  estimateSelfEmploymentTax,
+  isExpenseCategory,
+  mileageAmount,
+  mileageRateFor,
+} from "@/lib/tax";
 import { parseHoursInput, parseMoneyInput } from "@/lib/parse";
 import { hoursNumber, initials, money, plural, rateLabel } from "@/lib/format";
 import { displayName, emailToUsername, usernameToEmail } from "@/lib/username";
-import type { JobWithCustomer } from "@/lib/types";
+import type {
+  ExpenseCategory,
+  ExpenseWithLinks,
+  JobWithCustomer,
+} from "@/lib/types";
 
 /** Minimal job builder — only the fields a given test cares about. */
 function job(o: {
@@ -262,5 +279,179 @@ test("usernames map to the auth identifier and back", () => {
     displayName({ email: "rg6830303@worklogtracker.app", user_metadata: {} }),
     "rg6830303",
     "falls back to the email local part",
+  );
+});
+
+/* =====================================================================
+ * Expenses, profit and the tax figures
+ * ===================================================================== */
+
+/** Minimal expense builder — only the fields a given test cares about. */
+function expense(o: {
+  date?: string;
+  category?: ExpenseCategory;
+  amount?: number;
+  pct?: number;
+  billable?: boolean;
+  reimbursed?: boolean;
+  miles?: number | null;
+  jobId?: string | null;
+}): ExpenseWithLinks {
+  return {
+    id: Math.random().toString(36).slice(2),
+    user_id: "u1",
+    job_id: o.jobId ?? null,
+    customer_id: null,
+    expense_date: o.date ?? "2026-08-01",
+    category: o.category ?? "materials",
+    amount: o.amount ?? 0,
+    vendor: null,
+    notes: null,
+    billable: o.billable ?? false,
+    reimbursed: o.reimbursed ?? false,
+    deductible_pct: o.pct ?? 100,
+    miles: o.miles ?? null,
+    created_at: `${o.date ?? "2026-08-01"}T12:00:00Z`,
+    updated_at: `${o.date ?? "2026-08-01"}T12:00:00Z`,
+    customer: null,
+    job: null,
+  };
+}
+
+test("expense totals separate what was spent from what counts as business", () => {
+  const t = summarizeExpenses([
+    expense({ amount: 100 }),
+    expense({ amount: 80, category: "meals", pct: 50 }),
+    expense({ amount: 60, billable: true }),
+    expense({ amount: 40, billable: true, reimbursed: true }),
+  ]);
+
+  assert.equal(t.count, 4);
+  assert.equal(t.spent, 280, "everything you laid out");
+  assert.equal(t.deductible, 240, "the meal only counts half");
+  assert.equal(
+    t.awaitingReimbursement,
+    60,
+    "only the billable one that has not been paid back",
+  );
+  assert.equal(summarizeExpenses([]).spent, 0);
+});
+
+test("mileage is stored as money so every total can just add it up", () => {
+  assert.equal(mileageAmount(100, 0.7), 70);
+  assert.equal(mileageAmount(42, 0.655), 27.51);
+  assert.equal(mileageAmount(0, 0.7), 0);
+
+  const t = summarizeExpenses([
+    expense({ category: "mileage", amount: 70, miles: 100 }),
+    expense({ category: "materials", amount: 30 }),
+  ]);
+  assert.equal(t.spent, 100, "mileage is not special-cased in the totals");
+  assert.equal(t.miles, 100);
+});
+
+test("mileage rates are per year, and say when they are carried forward", () => {
+  assert.deepEqual(mileageRateFor(2024), { rate: 0.67, exact: true });
+  assert.deepEqual(mileageRateFor(2025), { rate: 0.7, exact: true });
+  assert.equal(
+    mileageRateFor(2031).exact,
+    false,
+    "a year the app has no rate for is flagged, not silently guessed",
+  );
+});
+
+test("profit is collected minus spend, never billed minus spend by accident", () => {
+  const income = summarize([
+    job({ date: "2026-08-01", amount: 1000, hours: 10, paid: true }),
+    job({ date: "2026-08-02", amount: 500, hours: 5 }),
+  ]);
+  const spend = summarizeExpenses([expense({ amount: 400 })]);
+  const p = profit(income, spend);
+
+  assert.equal(p.collected, 1000);
+  assert.equal(p.billed, 1500);
+  assert.equal(p.spent, 400);
+  assert.equal(p.net, 600, "money in the pocket, not money invoiced");
+  assert.equal(p.netIfAllPaid, 1100, "what it becomes once they pay up");
+  assert.equal(p.margin, 60);
+  assert.equal(profit(summarize([]), summarizeExpenses([])).margin, null);
+});
+
+test("expenses group by category, biggest first, empties dropped", () => {
+  const rows = expensesByCategory([
+    expense({ category: "materials", amount: 100 }),
+    expense({ category: "materials", amount: 50 }),
+    expense({ category: "tools", amount: 400 }),
+    expense({ category: "meals", amount: 20, pct: 50 }),
+  ]);
+
+  assert.deepEqual(
+    rows.map((r) => r.key),
+    ["tools", "materials", "meals"],
+    "ordered by spend, and the eleven untouched categories are absent",
+  );
+  assert.equal(rows[1].totals.spent, 150, "materials are summed together");
+  assert.equal(rows[2].totals.deductible, 10, "the meal is halved");
+  assert.match(rows[0].scheduleC, /^Line 22 —/, "carries its Schedule C line");
+  assert.deepEqual(expensesByCategory([]), []);
+});
+
+test("expenses attach to one job for per-job profit", () => {
+  const rows = [
+    expense({ amount: 100, jobId: "j1" }),
+    expense({ amount: 40, jobId: "j2" }),
+    expense({ amount: 25, jobId: null }),
+  ];
+  assert.equal(expensesForJob(rows, "j1").spent, 100);
+  assert.equal(expensesForJob(rows, "j2").spent, 40);
+  assert.equal(expensesForJob(rows, "nope").spent, 0, "overhead is not charged to a job");
+});
+
+test("expenses bucket by period like jobs do", () => {
+  const months = groupExpensesByPeriod(
+    [
+      expense({ date: "2026-08-20", amount: 100 }),
+      expense({ date: "2026-08-02", amount: 50 }),
+      expense({ date: "2026-07-04", amount: 30 }),
+    ],
+    "month",
+  );
+  assert.deepEqual(months.map((b) => b.key), ["2026-08", "2026-07"]);
+  assert.equal(months[0].totals.spent, 150);
+});
+
+test("every category maps to a real Schedule C line", () => {
+  for (const key of EXPENSE_CATEGORY_KEYS) {
+    const def = categoryDef(key);
+    assert.ok(def.line.length > 0, `${key} has no line`);
+    assert.ok(def.lineLabel.length > 0, `${key} has no line label`);
+    assert.ok(def.hint.length > 10, `${key} needs a plain-language hint`);
+    assert.ok(
+      def.deductiblePercent >= 0 && def.deductiblePercent <= 100,
+      `${key} has a nonsense percentage`,
+    );
+  }
+  assert.equal(categoryDef("meals").deductiblePercent, 50);
+  assert.equal(
+    categoryDef("not-a-category").key,
+    "other",
+    "an unknown key falls back rather than throwing",
+  );
+  assert.equal(isExpenseCategory("tools"), true);
+  assert.equal(isExpenseCategory("nonsense"), false);
+});
+
+test("self-employment tax estimate follows the 92.35% / 15.3% shape", () => {
+  // 50,000 x 0.9235 = 46,175; x 0.153 = 7,064.78
+  assert.equal(estimateSelfEmploymentTax(50_000, 2025), 7064.78);
+  assert.equal(estimateSelfEmploymentTax(0, 2025), 0);
+  assert.equal(estimateSelfEmploymentTax(-500, 2025), 0, "a loss owes nothing");
+
+  // Above the wage base only the Medicare half keeps growing.
+  const atBase = estimateSelfEmploymentTax(200_000, 2025);
+  const wayAbove = estimateSelfEmploymentTax(400_000, 2025);
+  assert.ok(
+    wayAbove < atBase * 2,
+    "Social Security is capped, so the tax must not simply double",
   );
 });

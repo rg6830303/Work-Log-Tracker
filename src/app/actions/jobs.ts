@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isValidISO, todayISO } from "@/lib/dates";
 import { parseHoursInput, parseMoneyInput, textOrNull } from "@/lib/parse";
+import { getSettings } from "@/lib/queries";
 import type { ActionState } from "@/lib/action-state";
+import type { Settings } from "@/lib/types";
 
 /** Refresh every surface that shows totals. */
 function revalidateAll() {
@@ -23,9 +25,26 @@ type JobFields = {
   description: string | null;
 };
 
+/**
+ * What the job already looks like, when one is being edited.
+ *
+ * Used to grandfather the "required field" rules: turning on "address
+ * required" after logging two hundred jobs must not make those old jobs
+ * un-editable. A field that was already empty may stay empty; a field that
+ * had something in it cannot be cleared.
+ */
+type ExistingJob = {
+  address: string | null;
+  description: string | null;
+  hours: number;
+  amount: number;
+} | null;
+
 async function readJobFields(
   formData: FormData,
   userId: string,
+  settings: Settings,
+  existing: ExistingJob = null,
 ): Promise<JobFields | string> {
   const jobDate = String(formData.get("job_date") ?? "").trim();
   if (!isValidISO(jobDate)) return "Pick a valid date for the job.";
@@ -38,6 +57,38 @@ async function readJobFields(
   const amount = parseMoneyInput(String(formData.get("amount") ?? ""));
   if (amount === null) return "Amount must be a number like 450 or $1,250.00.";
   if (amount < 0) return "Amount cannot be negative.";
+
+  const address = textOrNull(formData.get("address"));
+  const description = textOrNull(formData.get("description"));
+
+  // A rule only bites when the value is missing now AND was not already
+  // missing before. New jobs have no "before", so every rule applies.
+  const missing = (now: boolean, wasSet: boolean) => now && (!existing || wasSet);
+
+  if (
+    settings.require_address &&
+    missing(!address, Boolean(existing?.address))
+  ) {
+    return "Add the job address — you have set that as required in Settings.";
+  }
+  if (
+    settings.require_description &&
+    missing(!description, Boolean(existing?.description))
+  ) {
+    return "Say what you did — you have set that as required in Settings.";
+  }
+  if (
+    settings.require_hours &&
+    missing(hours <= 0, Number(existing?.hours) > 0)
+  ) {
+    return "Enter the hours worked — you have set that as required in Settings.";
+  }
+  if (
+    settings.require_amount &&
+    missing(amount <= 0, Number(existing?.amount) > 0)
+  ) {
+    return "Enter the amount charged — you have set that as required in Settings.";
+  }
 
   const customerId = await resolveCustomerId(formData, userId);
   if (typeof customerId !== "string") {
@@ -57,8 +108,8 @@ async function readJobFields(
     amount,
     paid,
     paidDate,
-    address: textOrNull(formData.get("address")),
-    description: textOrNull(formData.get("description")),
+    address,
+    description,
   };
 }
 
@@ -140,7 +191,8 @@ export async function createJob(
   const userId = await requireUserId();
   if (!userId) return { error: "Your session expired. Sign in again." };
 
-  const fields = await readJobFields(formData, userId);
+  const settings = await getSettings();
+  const fields = await readJobFields(formData, userId, settings);
   if (typeof fields === "string") return { error: fields };
 
   const supabase = createSupabaseServerClient();
@@ -172,10 +224,25 @@ export async function updateJob(
   const id = textOrNull(formData.get("id"));
   if (!id) return { error: "Missing job id." };
 
-  const fields = await readJobFields(formData, userId);
+  const supabase = createSupabaseServerClient();
+
+  const [settings, { data: before }] = await Promise.all([
+    getSettings(),
+    supabase
+      .from("jobs")
+      .select("address, description, hours, amount")
+      .eq("id", id)
+      .maybeSingle(),
+  ]);
+
+  const fields = await readJobFields(
+    formData,
+    userId,
+    settings,
+    (before as ExistingJob) ?? null,
+  );
   if (typeof fields === "string") return { error: fields };
 
-  const supabase = createSupabaseServerClient();
   const { error } = await supabase
     .from("jobs")
     .update({

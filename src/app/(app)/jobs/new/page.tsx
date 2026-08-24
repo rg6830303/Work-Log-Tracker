@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { JobForm } from "@/components/JobForm";
 import { PageHeader } from "@/components/ui";
-import { getCustomers } from "@/lib/queries";
+import { getCustomers, getSettings } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Log a job" };
 export const dynamic = "force-dynamic";
@@ -11,7 +11,10 @@ export default async function NewJobPage({
 }: {
   searchParams: { customer?: string; saved?: string };
 }) {
-  const customers = await getCustomers();
+  const [customers, settings] = await Promise.all([
+    getCustomers(),
+    getSettings(),
+  ]);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -32,7 +35,11 @@ export default async function NewJobPage({
         </p>
       )}
 
-      <JobForm customers={customers} defaultCustomerId={searchParams.customer} />
+      <JobForm
+        customers={customers}
+        defaultCustomerId={searchParams.customer}
+        settings={settings}
+      />
     </div>
   );
 }

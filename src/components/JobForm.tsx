@@ -10,19 +10,28 @@ import { IDLE } from "@/lib/action-state";
 import { parseHoursInput, parseMoneyInput } from "@/lib/parse";
 import { money } from "@/lib/format";
 import { todayISO } from "@/lib/dates";
-import type { Customer, JobWithCustomer } from "@/lib/types";
+import type { Customer, JobWithCustomer, Settings } from "@/lib/types";
 
 export function JobForm({
   customers,
   job,
   defaultCustomerId,
+  settings,
 }: {
   customers: Customer[];
   job?: JobWithCustomer;
   defaultCustomerId?: string;
+  settings: Settings;
 }) {
   const isEdit = Boolean(job);
   const [state, formAction] = useFormState(isEdit ? updateJob : createJob, IDLE);
+
+  /**
+   * Mirrors the server rule: a required field only binds on a new job, or
+   * on an existing one that already had a value. Otherwise switching
+   * "address required" on would make every old job impossible to edit.
+   */
+  const binds = (hadValue: boolean) => !isEdit || hadValue;
 
   const initialCustomer =
     job?.customer?.name ??
@@ -37,6 +46,9 @@ export function JobForm({
     job ? stripTrailingZeros(job.amount) : "",
   );
   const [paid, setPaid] = useState(job?.paid ?? false);
+  // Once the amount has been typed in by hand, the rate must never
+  // overwrite it — including when the hours are corrected afterwards.
+  const [amountTouched, setAmountTouched] = useState(Boolean(job));
 
   // Case-insensitive match against a known customer, so re-typing an
   // existing name reuses their record instead of creating a twin.
@@ -119,9 +131,25 @@ export function JobForm({
               id="hours"
               name="hours"
               inputMode="decimal"
+              required={settings.require_hours && binds(Number(job?.hours) > 0)}
               className="input nums"
               value={hoursText}
-              onChange={(e) => setHoursText(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setHoursText(next);
+
+                // Suggest the amount from your usual rate, but only while
+                // the amount box is still untouched.
+                const rate = settings.default_hourly_rate;
+                if (rate && !amountTouched) {
+                  const parsed = parseHoursInput(next);
+                  setAmountText(
+                    parsed && parsed > 0
+                      ? String(Math.round(parsed * rate * 100) / 100)
+                      : "",
+                  );
+                }
+              }}
               placeholder="7.5"
             />
           </Field>
@@ -134,29 +162,36 @@ export function JobForm({
                 ? "Numbers only, e.g. 450 or $1,250.00."
                 : liveRate
                   ? `Works out to ${money(liveRate)} an hour`
-                  : "What you billed for this job."
+                  : settings.default_hourly_rate && !amountTouched
+                    ? `Fills in from your ${money(settings.default_hourly_rate)} an hour rate — type over it any time.`
+                    : "What you billed for this job."
             }
           >
             <input
               id="amount"
               name="amount"
               inputMode="decimal"
+              required={settings.require_amount && binds(Number(job?.amount) > 0)}
               className="input nums"
               value={amountText}
-              onChange={(e) => setAmountText(e.target.value)}
+              onChange={(e) => {
+                setAmountTouched(true);
+                setAmountText(e.target.value);
+              }}
               placeholder="450"
             />
           </Field>
         </div>
 
         <Field
-          label="Job address"
+          label={settings.require_address ? "Job address (required)" : "Job address"}
           htmlFor="address"
           hint="Where the work happened."
         >
           <input
             id="address"
             name="address"
+            required={settings.require_address && binds(Boolean(job?.address))}
             className="input"
             defaultValue={job?.address ?? ""}
             placeholder="112 Elm St, Springfield"
@@ -164,7 +199,9 @@ export function JobForm({
         </Field>
 
         <Field
-          label="What you did"
+          label={
+            settings.require_description ? "What you did (required)" : "What you did"
+          }
           htmlFor="description"
           hint="Enough detail that it still makes sense in six months."
         >
@@ -172,6 +209,9 @@ export function JobForm({
             id="description"
             name="description"
             rows={4}
+            required={
+              settings.require_description && binds(Boolean(job?.description))
+            }
             className="input resize-y"
             defaultValue={job?.description ?? ""}
             placeholder="Replaced the kitchen sink trap, cleared the main line, hauled off the old fixtures."

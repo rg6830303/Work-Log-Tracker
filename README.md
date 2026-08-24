@@ -24,6 +24,10 @@ Vercel.
 | Job address | Where the work happened |
 | Description | What you actually did |
 
+Only the date and the customer are ever required. If you would rather the
+app insisted on more than that, turn the rules on under **Settings → What a
+job must have**.
+
 **Totals it works out for you**
 
 - Hours logged, money billed, money collected, money still owed
@@ -48,6 +52,61 @@ Vercel.
   dates
 - Sort by job date, customer name, amount, hours or entry order, in either
   direction — click a column header or use the dropdown
+
+**What the work cost you**
+
+- An **Expenses** screen for materials, shop supplies, tools, dump fees,
+  subcontractors, insurance, phone — 24 categories in all
+- Mileage is logged in miles and converted to money at your saved rate, so
+  every total can just add up dollars without special-casing it
+- Mark an expense **billable** when you fronted materials for a customer,
+  and tick it off when they pay you back
+- Attach an expense to a job to see what you actually cleared on that job,
+  not just what you invoiced
+
+**Taxes**
+
+- A **Taxes** screen per year: money collected, business expenses, net
+  profit, and a rough set-aside figure
+- Spending is grouped by the Schedule C line it belongs to, so the totals
+  are already in the shape the form asks for
+- Warns if you have logged both mileage and gas in the same year — those
+  are two ways of claiming the same truck, and using both counts the same
+  driving twice
+- Bookkeeping, not tax advice: it adds up what you logged and sorts it,
+  and the set-aside number is a rule of thumb rather than a calculation of
+  what you owe
+
+**Photos**
+
+- Job photos and receipt photos, taken straight from your phone
+- Shrunk in the browser before upload — a 12 MB camera shot becomes about
+  1 MB, which matters when you are on site with one bar of signal
+- Stored in a private bucket and shown through short-lived signed links,
+  so there is no permanent public URL for any of them
+
+**Tidying up**
+
+- Optional auto-delete: customers who go quiet for a week, a month or a
+  year get moved to the Trash on their own
+- **Pin** anyone you want kept forever, or set a different rule for one
+  customer
+- It will never touch someone who owes you money, however old the debt
+- Archiving is not deleting: their jobs stay in the log and keep counting
+  towards every total, so no year-end or tax figure ever changes
+- Settings shows you exactly who would be archived before anything
+  happens, and the Trash lets you put them back
+- A customer with job history can never be deleted for good from the
+  Trash — the app keeps it rather than cascade-deleting invoices
+
+**Making it fit how you work**
+
+- A **Settings** screen where you can insist a job has an address, a
+  description, hours or an amount before it will save
+- All of those are off to begin with, so nothing changes until you ask,
+  and jobs you have already logged are left editable either way
+- Set your usual hourly rate and the amount fills itself in from the hours
+  you type — until you type over it, after which it stays yours
 
 **The feel of it**
 

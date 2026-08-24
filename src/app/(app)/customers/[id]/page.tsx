@@ -3,10 +3,15 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { CustomerForm } from "@/components/CustomerForm";
 import { JobsTable } from "@/components/JobsTable";
-import { ConfirmSubmit } from "@/components/forms";
+import { ConfirmSubmit, SubmitButton } from "@/components/forms";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
-import { PlusIcon } from "@/components/icons";
+import { PinIcon, PlusIcon, RestoreIcon } from "@/components/icons";
 import { settleCustomer } from "@/app/actions/jobs";
+import {
+  archiveCustomer,
+  restoreCustomer,
+  toggleCustomerPin,
+} from "@/app/actions/customers";
 import { getCustomer, getCustomerJobs } from "@/lib/queries";
 import { ageLabel, formatDate, todayISO } from "@/lib/dates";
 import { hoursNumber, money, plural } from "@/lib/format";
@@ -50,14 +55,72 @@ export default async function CustomerPage({
             : "No jobs logged yet"
         }
         actions={
-          <Link
-            href={`/jobs/new?customer=${customer.id}`}
-            className="btn btn-primary"
-          >
-            <PlusIcon className="h-4 w-4" /> Log a job
-          </Link>
+          <>
+            <form action={toggleCustomerPin}>
+              <input type="hidden" name="id" value={customer.id} />
+              <input
+                type="hidden"
+                name="pinned"
+                value={customer.pinned ? "false" : "true"}
+              />
+              <SubmitButton
+                className={`btn ${customer.pinned ? "btn-primary" : ""}`}
+                pendingLabel="…"
+                title={
+                  customer.pinned
+                    ? "Unpin — auto-delete may archive them once they go quiet"
+                    : "Pin — never archived by auto-delete"
+                }
+              >
+                <PinIcon className="h-4 w-4" />
+                {customer.pinned ? "Pinned" : "Pin"}
+              </SubmitButton>
+            </form>
+
+            {customer.deleted_at ? (
+              <form action={restoreCustomer}>
+                <input type="hidden" name="id" value={customer.id} />
+                <SubmitButton className="btn" pendingLabel="…">
+                  <RestoreIcon className="h-4 w-4" /> Restore
+                </SubmitButton>
+              </form>
+            ) : (
+              <form action={archiveCustomer}>
+                <input type="hidden" name="id" value={customer.id} />
+                <input type="hidden" name="redirect" value="customers" />
+                <ConfirmSubmit
+                  className="btn"
+                  pendingLabel="Archiving…"
+                  message={`Move ${customer.name} to the Trash? Their ${jobs.length} job(s) stay in the log and keep counting towards your totals — this only takes them off the customer list, and you can restore them.`}
+                >
+                  Archive
+                </ConfirmSubmit>
+              </form>
+            )}
+
+            <Link
+              href={`/jobs/new?customer=${customer.id}`}
+              className="btn btn-primary"
+            >
+              <PlusIcon className="h-4 w-4" /> Log a job
+            </Link>
+          </>
         }
       />
+
+      {customer.deleted_at && (
+        <p
+          className="mb-4 rounded-lg px-3 py-2 text-sm font-medium"
+          style={{
+            backgroundColor: "rgb(var(--warn-soft))",
+            color: "rgb(var(--warn))",
+          }}
+        >
+          This customer is in the Trash. Their jobs below are still in your log
+          and still count towards every total — restore them to put them back
+          on the customer list.
+        </p>
+      )}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard index={0} label="Hours" amount={totals.hours} format="hours" />

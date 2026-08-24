@@ -8,6 +8,14 @@ import { deleteCustomer, saveCustomer } from "@/app/actions/customers";
 import { IDLE } from "@/lib/action-state";
 import type { Customer } from "@/lib/types";
 
+const AUTO_DELETE_OPTIONS = [
+  { value: "", label: "Follow my account setting" },
+  { value: "never", label: "Never archive this one" },
+  { value: "week", label: "Archive after a quiet week" },
+  { value: "month", label: "Archive after a quiet month" },
+  { value: "year", label: "Archive after a quiet year" },
+];
+
 export function CustomerForm({
   customer,
   jobCount = 0,
@@ -71,6 +79,48 @@ export function CustomerForm({
           />
         </Field>
 
+        <div
+          className="space-y-4 rounded-lg p-4"
+          style={{ backgroundColor: "rgb(var(--surface-2))" }}
+        >
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              name="pinned"
+              defaultChecked={customer?.pinned ?? false}
+              className="mt-0.5 h-5 w-5 shrink-0 rounded"
+            />
+            <span>
+              <span className="block text-sm font-semibold">
+                Pin this customer
+              </span>
+              <span className="muted block text-xs">
+                Pinned customers stay at the top of the list and are never
+                archived by auto-delete, however long they go quiet.
+              </span>
+            </span>
+          </label>
+
+          <Field
+            label="Auto-delete for this customer"
+            htmlFor="auto_delete"
+            hint="Overrides the account-wide setting for this one person."
+          >
+            <select
+              id="auto_delete"
+              name="auto_delete"
+              className="input"
+              defaultValue={customer?.auto_delete ?? ""}
+            >
+              {AUTO_DELETE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+
         {state.error && <ErrorNote>{state.error}</ErrorNote>}
 
         <div className="flex flex-wrap gap-2">
@@ -90,7 +140,7 @@ export function CustomerForm({
             pendingLabel="Deleting…"
             message={
               jobCount > 0
-                ? `Deleting ${customer.name} also deletes their ${jobCount} logged job(s), including any unpaid ones. Continue?`
+                ? `Deleting ${customer.name} also deletes their ${jobCount} logged job(s) — including paid ones you may need at tax time — and those totals will drop out of your reports. Archiving instead keeps all of it. Delete anyway?`
                 : `Delete ${customer.name}?`
             }
           >

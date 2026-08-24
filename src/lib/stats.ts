@@ -5,7 +5,16 @@
  */
 
 import { daysBetween, periodKey, periodLabel, todayISO } from "@/lib/dates";
-import type { JobWithCustomer, PeriodKey, SortDir, SortKey } from "@/lib/types";
+import { EXPENSE_CATEGORIES, categoryDef, categoryLabel } from "@/lib/tax";
+import type {
+  Expense,
+  ExpenseCategory,
+  ExpenseWithLinks,
+  JobWithCustomer,
+  PeriodKey,
+  SortDir,
+  SortKey,
+} from "@/lib/types";
 
 export type Totals = {
   jobCount: number;
@@ -254,3 +263,159 @@ export function agingBuckets(
 function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
+
+/* =====================================================================
+ * Expenses
+ * ---------------------------------------------------------------------
+ * Deliberately kept apart from `summarize()` above. That function feeds
+ * the dashboard, the reports table, the money-owed screen, the customer
+ * balances and the sidebar badge; folding expenses into it would quietly
+ * change five numbers the user already trusts. Expenses get their own
+ * totals, and profit is worked out by combining the two.
+ * ===================================================================== */
+
+export type ExpenseTotals = {
+  count: number;
+  /** Everything spent, before any business-use share is applied. */
+  spent: number;
+  /** The share that counts as a business expense (spent x deductible_pct). */
+  deductible: number;
+  /** Spent on a customer's behalf and not yet paid back. */
+  awaitingReimbursement: number;
+  miles: number;
+};
+
+export const EMPTY_EXPENSE_TOTALS: ExpenseTotals = {
+  count: 0,
+  spent: 0,
+  deductible: 0,
+  awaitingReimbursement: 0,
+  miles: 0,
+};
+
+export function summarizeExpenses(expenses: Expense[]): ExpenseTotals {
+  const totals = { ...EMPTY_EXPENSE_TOTALS };
+
+  for (const expense of expenses) {
+    const amount = Number(expense.amount) || 0;
+    const pct = Number(expense.deductible_pct);
+
+    totals.count += 1;
+    totals.spent += amount;
+    totals.deductible += amount * (Number.isFinite(pct) ? pct : 100) / 100;
+    totals.miles += Number(expense.miles) || 0;
+
+    if (expense.billable && !expense.reimbursed) {
+      totals.awaitingReimbursement += amount;
+    }
+  }
+
+  totals.spent = round2(totals.spent);
+  totals.deductible = round2(totals.deductible);
+  totals.awaitingReimbursement = round2(totals.awaitingReimbursement);
+  totals.miles = round2(totals.miles);
+  return totals;
+}
+
+export type CategoryTotal = {
+  key: ExpenseCategory;
+  label: string;
+  scheduleC: string;
+  totals: ExpenseTotals;
+};
+
+/**
+ * Every category that has something in it, biggest spend first. Empty
+ * categories are dropped — a tax summary listing fourteen zeroes is
+ * harder to read than one listing the five things you actually bought.
+ */
+export function expensesByCategory(expenses: Expense[]): CategoryTotal[] {
+  const groups = new Map<ExpenseCategory, Expense[]>();
+
+  for (const expense of expenses) {
+    const existing = groups.get(expense.category);
+    if (existing) existing.push(expense);
+    else groups.set(expense.category, [expense]);
+  }
+
+  return EXPENSE_CATEGORIES.filter((category) => groups.has(category.key))
+    .map((category) => ({
+      key: category.key,
+      label: category.label,
+      scheduleC: `Line ${category.line} — ${category.lineLabel}`,
+      totals: summarizeExpenses(groups.get(category.key)!),
+    }))
+    .sort((a, b) => b.totals.spent - a.totals.spent);
+}
+
+export type Profit = {
+  /** Money that actually came in. */
+  collected: number;
+  /** Everything billed, paid or not. */
+  billed: number;
+  spent: number;
+  deductible: number;
+  /** collected − spent. What is really left over. */
+  net: number;
+  /** billed − spent. What is left once everyone pays up. */
+  netIfAllPaid: number;
+  /** Share of collected money kept, or null when nothing came in. */
+  margin: number | null;
+};
+
+export function profit(totals: Totals, expenses: ExpenseTotals): Profit {
+  const net = round2(totals.collected - expenses.spent);
+  return {
+    collected: totals.collected,
+    billed: totals.billed,
+    spent: expenses.spent,
+    deductible: expenses.deductible,
+    net,
+    netIfAllPaid: round2(totals.billed - expenses.spent),
+    margin: totals.collected > 0 ? round2((net / totals.collected) * 100) : null,
+  };
+}
+
+export type ExpenseBucket = {
+  key: string;
+  label: string;
+  expenses: ExpenseWithLinks[];
+  totals: ExpenseTotals;
+};
+
+/** Same week/month/year buckets as `groupByPeriod`, for expenses. */
+export function groupExpensesByPeriod(
+  expenses: ExpenseWithLinks[],
+  period: PeriodKey,
+): ExpenseBucket[] {
+  const buckets = new Map<string, ExpenseWithLinks[]>();
+
+  for (const expense of expenses) {
+    const key = periodKey(expense.expense_date, period);
+    const existing = buckets.get(key);
+    if (existing) existing.push(expense);
+    else buckets.set(key, [expense]);
+  }
+
+  return Array.from(buckets.entries())
+    .sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
+    .map(([key, rows]) => ({
+      key,
+      label: periodLabel(key, period),
+      expenses: rows
+        .slice()
+        .sort((a, b) => (a.expense_date < b.expense_date ? 1 : -1)),
+      totals: summarizeExpenses(rows),
+    }));
+}
+
+/** Total spend attached to one job — used for per-job profit. */
+export function expensesForJob(
+  expenses: Expense[],
+  jobId: string,
+): ExpenseTotals {
+  return summarizeExpenses(expenses.filter((e) => e.job_id === jobId));
+}
+
+/** Re-exported so screens need only import from here. */
+export { categoryDef, categoryLabel };

@@ -8,6 +8,9 @@ import {
   ListIcon,
   MoneyIcon,
   PeopleIcon,
+  ReceiptIcon,
+  SettingsIcon,
+  TruckIcon,
 } from "@/components/icons";
 import { stagger } from "@/lib/motion";
 
@@ -18,13 +21,28 @@ type NavItem = {
   Icon: (props: { className?: string }) => JSX.Element;
 };
 
+/** The full list, shown in the desktop sidebar. */
 const ITEMS: NavItem[] = [
   { href: "/", label: "Dashboard", short: "Home", Icon: DashboardIcon },
   { href: "/jobs", label: "All jobs", short: "Jobs", Icon: ListIcon },
+  { href: "/expenses", label: "Expenses", short: "Spend", Icon: ReceiptIcon },
   { href: "/owed", label: "Money owed", short: "Owed", Icon: MoneyIcon },
   { href: "/reports", label: "Reports", short: "Reports", Icon: ChartIcon },
+  { href: "/taxes", label: "Taxes", short: "Taxes", Icon: TruckIcon },
   { href: "/customers", label: "Customers", short: "People", Icon: PeopleIcon },
+  { href: "/settings", label: "Settings", short: "Setup", Icon: SettingsIcon },
 ];
+
+/**
+ * What the phone tab bar shows. Five is the most that fits legibly across a
+ * phone, so this is the five you reach for standing in someone's kitchen;
+ * Reports, Taxes and Settings are a tap away from the dashboard and the
+ * header instead of being crammed in here.
+ */
+const TAB_HREFS = ["/", "/jobs", "/expenses", "/owed", "/customers"];
+const TABS: NavItem[] = TAB_HREFS.map(
+  (href) => ITEMS.find((item) => item.href === href)!,
+);
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -109,7 +127,7 @@ export function TabBar({ owedCount }: { owedCount: number }) {
       aria-label="Primary"
       style={{ backdropFilter: "saturate(1.4)" }}
     >
-      {ITEMS.map(({ href, short, Icon }) => {
+      {TABS.map(({ href, short, Icon }) => {
         const active = isActive(pathname, href);
         return (
           <Link
@@ -136,10 +154,7 @@ export function TabBar({ owedCount }: { owedCount: number }) {
               }}
               aria-hidden
             />
-            <Icon
-              className="h-5 w-5"
-              // Keyed off `active` so the icon pops as you switch tabs.
-            />
+            <Icon className="h-5 w-5" />
             {short}
             {href === "/owed" && owedCount > 0 && (
               <span
