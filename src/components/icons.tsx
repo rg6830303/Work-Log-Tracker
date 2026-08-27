@@ -59,6 +59,18 @@ export function PeopleIcon({ className = base }: IconProps) {
   );
 }
 
+/** Accounts. A shield rather than more people, so it does not read as Customers. */
+export function ShieldIcon({ className = base }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="M12 2.8 4.5 6v6.2c0 4.3 3.1 7.6 7.5 9 4.4-1.4 7.5-4.7 7.5-9V6Z" />
+      <circle cx="12" cy="10.5" r="2.2" />
+      <path d="M8.4 17a3.8 3.8 0 0 1 7.2 0" />
+    </svg>
+  );
+}
+
 export function PlusIcon({ className = base }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"

@@ -87,21 +87,24 @@ check() {
   fi
 }
 
-check "all five tables exist" \
+check "all six tables exist" \
   "$(query "select count(*) from information_schema.tables
             where table_schema='public'
-              and table_name in ('customers','jobs','expenses','media','user_settings');")" "5"
+              and table_name in ('customers','jobs','expenses','media',
+                                 'user_settings','app_admins');")" "6"
 
 check "row-level security is enabled on every one of them" \
   "$(query "select count(*) from pg_tables
             where schemaname='public'
-              and tablename in ('customers','jobs','expenses','media','user_settings')
-              and rowsecurity;")" "5"
+              and tablename in ('customers','jobs','expenses','media',
+                                'user_settings','app_admins')
+              and rowsecurity;")" "6"
 
 check "access policies are in place" \
   "$(query "select count(*) from pg_policies
             where schemaname='public'
-              and tablename in ('customers','jobs','expenses','media','user_settings');")" "5"
+              and tablename in ('customers','jobs','expenses','media',
+                                'user_settings','app_admins');")" "6"
 
 check "paid-date and updated-at triggers are installed" \
   "$(query "select count(*) from pg_trigger t
@@ -130,20 +133,63 @@ check "the customer-name index is scoped to live rows" \
               and indexname='customers_user_name_live_key'
               and indexdef ilike '%deleted_at IS NULL%';")" "1"
 
+check "the account-management functions exist" \
+  "$(query "select count(*) from pg_proc p
+            join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname='public'
+              and p.proname in ('is_app_admin','require_app_admin',
+                                'admin_username_email','admin_list_users',
+                                'admin_create_user','admin_set_password',
+                                'admin_set_username','admin_delete_user');")" "8"
+
+# Every one of them reaches auth.users, so every one of them has to be
+# SECURITY DEFINER — and each carries its own require_app_admin() gate.
+check "they run as definer, so they can reach auth.users" \
+  "$(query "select count(*) from pg_proc p
+            join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname='public' and p.prosecdef
+              and p.proname in ('is_app_admin','require_app_admin',
+                                'admin_username_email','admin_list_users',
+                                'admin_create_user','admin_set_password',
+                                'admin_set_username','admin_delete_user');")" "8"
+
+# The point of the design: admin rights are not grantable through the API.
+# SELECT is the only policy app_admins has, so INSERT/UPDATE/DELETE are
+# denied to everyone including an administrator.
+check "administrator rights cannot be granted through the API" \
+  "$(query "select count(*) from pg_policies
+            where schemaname='public' and tablename='app_admins'
+              and cmd <> 'SELECT';")" "0"
+
 if [ "$PROVISION_USER" = "true" ]; then
+  # Scoped to the administrator rather than counting every account: once
+  # the console has created a second login, "exactly one user" stops being
+  # true while "exactly one administrator" stays the invariant that matters.
+  check "there is exactly one administrator" \
+    "$(query "select count(*) from public.app_admins;")" "1"
+
   check "the sign-in account exists and is confirmed" \
-    "$(query "select count(*) from auth.users
-              where email_confirmed_at is not null
-                and raw_user_meta_data ->> 'username' is not null;")" "1"
+    "$(query "select count(*) from auth.users u
+              join public.app_admins a on a.user_id = u.id
+              where u.email_confirmed_at is not null
+                and u.raw_user_meta_data ->> 'username' is not null;")" "1"
 
   check "it has the identity row password sign-in needs" \
     "$(query "select count(*) from auth.identities i
-              join auth.users u on u.id = i.user_id
-              where i.provider = 'email' and i.provider_id = u.id::text;")" "1"
+              join public.app_admins a on a.user_id = i.user_id
+              where i.provider = 'email' and i.provider_id = i.user_id::text;")" "1"
 
-  username="$(query "select raw_user_meta_data ->> 'username' from auth.users
-                     where raw_user_meta_data ->> 'username' is not null limit 1;")"
-  ok "username is \"${username}\""
+  username="$(query "select u.raw_user_meta_data ->> 'username'
+                     from auth.users u
+                     join public.app_admins a on a.user_id = u.id
+                     limit 1;")"
+  ok "administrator username is \"${username}\""
+
+  other_accounts="$(query "select count(*) from auth.users u
+                           where not exists (
+                             select 1 from public.app_admins a where a.user_id = u.id
+                           );")"
+  ok "${other_accounts} other account(s) exist"
 fi
 
 jobs_count="$(query "select count(*) from public.jobs;")"

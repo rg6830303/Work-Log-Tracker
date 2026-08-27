@@ -303,10 +303,53 @@ export type Database = {
           outstanding: number;
         }[];
       };
+      is_app_admin: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+      admin_list_users: {
+        Args: Record<string, never>;
+        Returns: AdminAccount[];
+      };
+      admin_create_user: {
+        Args: { p_username: string; p_password: string };
+        Returns: string;
+      };
+      admin_set_password: {
+        Args: { p_user_id: string; p_password: string };
+        Returns: undefined;
+      };
+      admin_set_username: {
+        Args: { p_user_id: string; p_username: string };
+        Returns: undefined;
+      };
+      admin_delete_user: {
+        Args: { p_user_id: string };
+        Returns: undefined;
+      };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
   };
+};
+
+/**
+ * One row of the admin console's account list.
+ *
+ * The counts are what turn "delete this account" from a guess into a
+ * decision: every one of those rows goes with it, because all of them hang
+ * off `auth.users` with ON DELETE CASCADE.
+ */
+export type AdminAccount = {
+  id: string;
+  username: string;
+  email: string;
+  is_admin: boolean;
+  created_at: string;
+  last_sign_in_at: string | null;
+  job_count: number;
+  customer_count: number;
+  expense_count: number;
 };
 
 export type PaidFilter = "all" | "unpaid" | "paid";

@@ -36,7 +36,17 @@ import {
 } from "@/lib/tax";
 import { parseHoursInput, parseMoneyInput } from "@/lib/parse";
 import { hoursNumber, initials, money, plural, rateLabel } from "@/lib/format";
-import { displayName, emailToUsername, usernameToEmail } from "@/lib/username";
+import {
+  displayName,
+  emailToUsername,
+  isValidUsername,
+  usernameToEmail,
+} from "@/lib/username";
+import {
+  PASSWORD_LENGTH,
+  generatePassword,
+  passwordFromBytes,
+} from "@/lib/password";
 import type {
   ExpenseCategory,
   ExpenseWithLinks,
@@ -454,4 +464,62 @@ test("self-employment tax estimate follows the 92.35% / 15.3% shape", () => {
     wayAbove < atBase * 2,
     "Social Security is capped, so the tax must not simply double",
   );
+});
+
+test("generated passwords avoid characters that get misread aloud", () => {
+  // Every byte value, so the mapping is exercised across the whole range
+  // rather than wherever chance happens to land.
+  const everyByte = new Uint8Array(256).map((_, index) => index);
+  const mapped = passwordFromBytes(everyByte, 256);
+
+  for (const ambiguous of ["l", "I", "O", "0", "1"]) {
+    assert.ok(
+      !mapped.includes(ambiguous),
+      `"${ambiguous}" is too easy to misread to appear in a password`,
+    );
+  }
+  assert.match(mapped, /^[A-Za-z2-9]+$/, "no symbols, so it pastes anywhere");
+});
+
+test("password generation rejects biased bytes rather than folding them in", () => {
+  // 57 letters, so 228 is the largest exact multiple of the alphabet that
+  // fits in a byte. Bytes at or above it must be discarded, not wrapped —
+  // wrapping would make the first 28 letters likelier than the rest.
+  const high = new Uint8Array([228, 240, 255]);
+  assert.equal(passwordFromBytes(high, 8), "", "biased bytes are discarded");
+
+  const mixed = new Uint8Array([0, 255, 1, 250, 2]);
+  assert.equal(
+    passwordFromBytes(mixed, 8).length,
+    3,
+    "only the usable bytes contribute",
+  );
+});
+
+test("generatePassword returns the full requested length every time", () => {
+  for (let i = 0; i < 50; i += 1) {
+    assert.equal(generatePassword().length, PASSWORD_LENGTH);
+    assert.equal(generatePassword(24).length, 24);
+  }
+
+  assert.notEqual(
+    generatePassword(),
+    generatePassword(),
+    "two draws in a row must not match",
+  );
+});
+
+test("usernames the admin console accepts are the ones the database accepts", () => {
+  // The regex here and the one in schema.sql's admin_username_email() have
+  // to agree, or the form accepts a name the database then rejects.
+  for (const good of ["dave", "Dave", "d.ave", "d-ave", "d_ave", "a1"]) {
+    assert.equal(isValidUsername(good), true, `${good} should be allowed`);
+  }
+  for (const bad of ["a", "has space", "wat!", ""]) {
+    assert.equal(isValidUsername(bad), false, `${bad} should be refused`);
+  }
+
+  // A new account's username becomes its sign-in address, so the mapping
+  // has to be the same one the login form uses.
+  assert.equal(usernameToEmail("Dave"), "dave@worklogtracker.app");
 });

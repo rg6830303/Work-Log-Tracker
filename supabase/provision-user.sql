@@ -88,4 +88,19 @@ begin
 
     raise notice 'Login "%" already existed (%) — password reset.', v_username, v_email;
   end if;
+
+  -- This account is the administrator: the one that can create, rename,
+  -- re-password and delete the others from inside the app.
+  --
+  -- The grant happens here, against the database directly, and nowhere
+  -- else. public.app_admins has row level security on and no INSERT policy
+  -- at all, so nothing reached through the API — not even this account —
+  -- can add a second administrator or promote an account it creates.
+  -- Making someone else an administrator means editing and running this
+  -- file, which is the intended amount of friction.
+  insert into public.app_admins (user_id)
+  values (v_user_id)
+  on conflict (user_id) do nothing;
+
+  raise notice 'Login "%" is the administrator.', v_username;
 end $$;

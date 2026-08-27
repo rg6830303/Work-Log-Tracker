@@ -99,6 +99,30 @@ job must have**.
 - A customer with job history can never be deleted for good from the
   Trash — the app keeps it rather than cascade-deleting invoices
 
+**Accounts, if more than one person uses it**
+
+- One account is the **administrator** — the one `supabase/provision-user.sql`
+  creates. It gets an **Accounts** screen nobody else can see
+- From there it can add a sign-in for someone else, rename any account,
+  set any account's password, and delete an account outright
+- Everything stays separate: a new account starts empty and sees none of
+  the administrator's jobs, customers, expenses or photos, and the
+  administrator sees none of theirs. That separation is row-level security
+  in the database, not a filter in the app
+- Accounts created this way cannot reach the Accounts screen, and cannot
+  make themselves administrators — the table that grants it has no INSERT
+  policy at all, so the API refuses it to everyone including the
+  administrator. The only way to appoint one is to run
+  `provision-user.sql` against the database
+- Deleting an account deletes everything it recorded, so the screen shows
+  the row counts first and makes you type the username back
+- Passwords are shown in full while you set them, because there is no
+  reset-by-email path — hand it over there and then; afterwards it is a
+  bcrypt hash nobody can read back
+- None of this uses a service-role key. The management functions run in
+  the database under the caller's own session, and refuse anyone who is
+  not the administrator
+
 **Making it fit how you work**
 
 - A **Settings** screen where you can insist a job has an address, a
@@ -298,8 +322,8 @@ npm run lint       # next lint
 ```
 src/
 ├── app/
-│   ├── (app)/              Signed-in pages — dashboard, jobs, owed, reports, customers
-│   ├── actions/            Server actions: create/update/delete jobs and customers
+│   ├── (app)/              Signed-in pages — dashboard, jobs, owed, reports, customers, accounts
+│   ├── actions/            Server actions: create/update/delete jobs, customers and accounts
 │   ├── auth/               OAuth-code callback and sign-out routes
 │   └── login/              Sign in / sign up
 ├── components/             UI — job table, filter bar, forms, nav, primitives
@@ -310,7 +334,10 @@ src/
     ├── parse.ts            Lenient hours/money input parsing
     └── supabase/           Browser, server and middleware clients
 supabase/
-├── schema.sql              Tables, indexes, triggers, RLS policies
+├── schema.sql              Tables, indexes, triggers, RLS policies, admin functions
+├── provision-user.sql      Creates the administrator account
+├── setup-all.sql           The two above in one paste (generated)
+├── ci/                     Isolation and admin-permission tests run in CI
 └── seed.sql                Optional sample data
 ```
 
@@ -335,6 +362,21 @@ range.
 **Row-level security does the access control.** Both tables carry a
 `user_id` and a policy of `auth.uid() = user_id`. Even holding the anon key,
 nobody can read or write another account's rows.
+
+**Managing accounts without a service-role key.** Creating and deleting
+sign-ins normally means the GoTrue Admin API, which needs the service-role
+key — a value that bypasses row-level security entirely, so one leak
+exposes every row in the database. Instead, `schema.sql` defines
+`admin_create_user`, `admin_set_username`, `admin_set_password` and
+`admin_delete_user` as `SECURITY DEFINER` functions that write `auth.users`
+and `auth.identities` the same way `provision-user.sql` does. Each one
+opens with `require_app_admin()`, which raises unless the *caller's own
+session* is in `public.app_admins` — so the app carries nothing but the
+public anon key, and an ordinary account calling the endpoint directly gets
+refused by the database rather than by the interface. `supabase/ci/admin-test.sql`
+proves it: it signs in as an account the console created and asserts that
+every one of those functions, and self-promotion into `app_admins`, is
+denied.
 
 **The forms work without JavaScript.** The filter bar is a plain GET form
 and the paid/unpaid toggles are real form posts to server actions. The

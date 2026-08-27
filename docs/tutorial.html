@@ -524,9 +524,12 @@
     </div>
 
     <p>
-      There is no "create account" link, on purpose. The app sits on a public
-      URL, and a signup form there would let anyone in the world put an
-      account in your database. Accounts come from that SQL script instead.
+      There is no "create account" link on the sign-in page, on purpose. The
+      app sits on a public URL, and a signup form there would let anyone in
+      the world put an account in your database. The account that SQL script
+      creates is the <strong>administrator</strong>, and it is the only one
+      that can add more &mdash; from inside the app, once signed in. That is
+      <a href="#accounts">section 13</a>.
     </p>
   </div>
 </section>
@@ -1106,6 +1109,91 @@ NEXT_PUBLIC_USERNAME_DOMAIN=worklogtracker.app</pre>
       <li><strong>Nothing is shared.</strong> Every row belongs to one account,
         enforced in the database.</li>
     </ul>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="accounts">
+  <div class="sec-head"><span class="sec-num">13</span><h2>Letting someone else in</h2></div>
+
+  <div class="col">
+    <p>
+      Your account &mdash; the one <code>provision-user.sql</code> created &mdash;
+      is the administrator. It has an <strong>Accounts</strong> item in the
+      sidebar that nobody else gets, and a shield button in the top bar on a
+      phone. That screen is where you add, rename, re-password and remove
+      logins.
+    </p>
+
+    <div class="note">
+      <span class="note-title">Separate logs, not shared ones</span>
+      <p>
+        An account you create starts completely empty. It cannot see your
+        jobs, customers, expenses or photos, and you cannot see its. This is
+        not a filter in the app that could be got round &mdash; it is the
+        database refusing to return the rows. Use it to give someone their
+        own log, not to share yours.
+      </p>
+    </div>
+
+    <h3>Adding someone</h3>
+    <ul class="plain">
+      <li>Pick a username &mdash; letters, digits, dots, dashes, underscores.
+        That is exactly what they will type into the sign-in box.</li>
+      <li>Hit <strong>Generate</strong> for a strong password, or type your
+        own (eight characters minimum).</li>
+      <li><strong>Copy it before you hit Create.</strong> There is no
+        forgot-password email behind these accounts, so the password is only
+        ever visible while you are typing it. Afterwards it is a one-way
+        hash and nobody &mdash; not you, not the database &mdash; can read it
+        back. If it gets lost, set a new one; that is the fix.</li>
+    </ul>
+
+    <h3>Changing a username or password</h3>
+    <p>
+      Every account on the list has <strong>Rename</strong> and
+      <strong>Set password</strong>, yours included. Renaming changes what
+      they type to sign in and nothing else; their jobs and totals stay
+      exactly as they were. Setting a password also signs that account out
+      everywhere, which is what you want if the reason you are changing it is
+      that someone else saw it.
+    </p>
+
+    <h3>Deleting one</h3>
+    <div class="note warn">
+      <span class="note-title">A delete takes the work with it</span>
+      <p>
+        Removing an account removes every job, customer and expense it ever
+        logged. There is no Trash for this and no undo. The screen tells you
+        the counts first and makes you type the username back before the
+        button will do anything. If you only want to stop someone signing in,
+        change their password instead &mdash; the log stays.
+      </p>
+    </div>
+
+    <h3>Two things that cannot happen</h3>
+    <ul class="plain">
+      <li><strong>You cannot delete your own account</strong>, or any
+        administrator. Losing the last one would leave the app with nobody
+        able to manage it and no way back in.</li>
+      <li><strong>An account you create cannot promote itself.</strong> The
+        Accounts screen is invisible to it, the URL gives it a not-found
+        page, and if it called the database directly it would be refused
+        there too. Appointing another administrator means editing
+        <code>provision-user.sql</code> and running it against the database
+        &mdash; deliberately more work than clicking a button.</li>
+    </ul>
+
+    <div class="note">
+      <span class="note-title">If the Accounts item is not there</span>
+      <p>
+        The screen needs functions that live in
+        <code>supabase/schema.sql</code>. If the app has been updated but the
+        database has not, <strong>Settings</strong> says so and names the file
+        to run. Re-running that file is safe and leaves your jobs, customers
+        and expenses untouched.
+      </p>
+    </div>
   </div>
 </section>
 

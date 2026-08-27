@@ -278,6 +278,26 @@ create index if not exists media_user_idx
   on public.media (user_id);
 
 -- ---------------------------------------------------------------------
+-- Administrators — who is allowed to manage other accounts
+-- ---------------------------------------------------------------------
+-- Membership of this table is the whole of the permission. It is granted
+-- exactly once, by provision-user.sql, to the account that file creates.
+--
+-- Note what is missing below: the table has row level security enabled and
+-- a SELECT policy, and no INSERT, UPDATE or DELETE policy at all. A policy
+-- that does not exist denies, so no signed-in user — administrator
+-- included — can add a row here through the API. Being an administrator
+-- therefore cannot be granted from inside the app, and an account created
+-- by the admin console can never promote itself.
+--
+-- The SELECT policy is scoped to your own row, which is enough for the app
+-- to ask "am I an administrator?" and not enough to enumerate who else is.
+create table if not exists public.app_admins (
+  user_id    uuid primary key references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------
 -- Triggers
 -- ---------------------------------------------------------------------
 create or replace function public.set_updated_at()
@@ -448,6 +468,385 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- Account administration
+-- ---------------------------------------------------------------------
+-- Creating and removing sign-in accounts normally means calling the GoTrue
+-- Admin API, which needs the service-role key. That key bypasses row level
+-- security completely, so putting it anywhere near this app would mean one
+-- leaked value exposes every row in the database.
+--
+-- These functions do the same work in SQL instead. They are SECURITY
+-- DEFINER, so they run with the privileges of the role that installed them
+-- and can reach `auth.users` — but every one of them calls
+-- require_app_admin() first, so the only thing that decides whether they do
+-- anything is whether the *caller's own session* is an administrator. The
+-- app keeps using the public anon key and nothing else.
+--
+-- They write `auth.users` and `auth.identities` exactly the way
+-- provision-user.sql does, which is the same shape GoTrue itself creates
+-- and has been verified against a real sign-in.
+
+-- `crypt()` and `gen_salt()` live in `extensions` on Supabase and in
+-- `public` on a plain Postgres, so both are on the path. A schema named
+-- here that does not exist is ignored rather than being an error.
+
+-- Answers "is the signed-in user an administrator?" — this is the one bit
+-- of the table an ordinary account is allowed to learn, about itself.
+create or replace function public.is_app_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (select 1 from public.app_admins where user_id = auth.uid());
+$$;
+
+-- The gate every admin_* function opens with. Raises rather than returning
+-- false, so a function that forgets to check the result still cannot do
+-- work it should not.
+create or replace function public.require_app_admin()
+returns uuid
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  me uuid := auth.uid();
+begin
+  if me is null then
+    raise exception 'You are not signed in.'
+      using errcode = '42501';
+  end if;
+
+  if not exists (select 1 from public.app_admins where user_id = me) then
+    raise exception 'Only an administrator can manage accounts.'
+      using errcode = '42501';
+  end if;
+
+  return me;
+end;
+$$;
+
+-- Usernames are mapped onto email addresses because Supabase Auth is
+-- email-based. The domain is read back from an existing account rather
+-- than written down again here: a new account has to land in the same
+-- domain the app's username mapping uses, and copying the constant into a
+-- third place is how those drift apart.
+create or replace function public.admin_username_email(p_username text)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_name   text := btrim(coalesce(p_username, ''));
+  v_domain text;
+begin
+  if v_name = '' then
+    raise exception 'Enter a username.' using errcode = '22023';
+  end if;
+
+  if position('@' in v_name) > 0 then
+    raise exception 'Enter a username, not an email address.'
+      using errcode = '22023';
+  end if;
+
+  if v_name !~ '^[A-Za-z0-9._-]{2,32}$' then
+    raise exception 'A username must be 2 to 32 characters, using only letters, digits, dots, dashes and underscores.'
+      using errcode = '22023';
+  end if;
+
+  select split_part(u.email, '@', 2)
+    into v_domain
+    from public.app_admins a
+    join auth.users u on u.id = a.user_id
+   order by a.created_at
+   limit 1;
+
+  return lower(v_name) || '@' || coalesce(nullif(v_domain, ''), 'worklogtracker.app');
+end;
+$$;
+
+-- Every account, with enough context to make deleting one a decision
+-- rather than a guess — hence the row counts.
+create or replace function public.admin_list_users()
+returns table (
+  id              uuid,
+  username        text,
+  email           text,
+  is_admin        boolean,
+  created_at      timestamptz,
+  last_sign_in_at timestamptz,
+  job_count       bigint,
+  customer_count  bigint,
+  expense_count   bigint
+)
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  perform public.require_app_admin();
+
+  return query
+    select
+      u.id,
+      coalesce(
+        nullif(btrim(u.raw_user_meta_data ->> 'username'), ''),
+        split_part(u.email::text, '@', 1)
+      )::text,
+      u.email::text,
+      (a.user_id is not null),
+      u.created_at,
+      u.last_sign_in_at,
+      (select count(*) from public.jobs      j where j.user_id = u.id),
+      (select count(*) from public.customers c where c.user_id = u.id),
+      (select count(*) from public.expenses  e where e.user_id = u.id)
+    from auth.users u
+    left join public.app_admins a on a.user_id = u.id
+    order by (a.user_id is not null) desc, lower(u.email::text);
+end;
+$$;
+
+create or replace function public.admin_create_user(
+  p_username text,
+  p_password text
+)
+returns uuid
+language plpgsql
+volatile
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare
+  v_name    text := btrim(coalesce(p_username, ''));
+  v_email   text;
+  v_user_id uuid := gen_random_uuid();
+begin
+  perform public.require_app_admin();
+  v_email := public.admin_username_email(v_name);
+
+  if length(coalesce(p_password, '')) < 8 then
+    raise exception 'The password must be at least 8 characters.'
+      using errcode = '22023';
+  end if;
+
+  if exists (select 1 from auth.users u where u.email = v_email) then
+    raise exception 'The username "%" is already taken.', v_name
+      using errcode = '23505';
+  end if;
+
+  insert into auth.users (
+    instance_id, id, aud, role, email, encrypted_password,
+    email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+    created_at, updated_at,
+    confirmation_token, recovery_token,
+    email_change_token_new, email_change,
+    email_change_token_current, reauthentication_token,
+    phone_change, phone_change_token
+  )
+  values (
+    '00000000-0000-0000-0000-000000000000',
+    v_user_id,
+    'authenticated',
+    'authenticated',
+    v_email,
+    crypt(p_password, gen_salt('bf')),
+    -- Confirmed on creation: there is no inbox behind these addresses, so
+    -- waiting for a confirmation link would mean waiting forever.
+    now(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    jsonb_build_object('username', v_name, 'display_name', v_name),
+    now(), now(),
+    '', '', '', '', '', '', '', ''
+  );
+
+  -- GoTrue needs a matching identity row for password sign-in.
+  insert into auth.identities (
+    provider_id, user_id, identity_data, provider,
+    last_sign_in_at, created_at, updated_at
+  )
+  values (
+    v_user_id::text,
+    v_user_id,
+    jsonb_build_object(
+      'sub', v_user_id::text,
+      'email', v_email,
+      'email_verified', true,
+      'phone_verified', false
+    ),
+    'email',
+    now(), now(), now()
+  );
+
+  return v_user_id;
+end;
+$$;
+
+-- Sets a password on any account, the administrator's own included.
+create or replace function public.admin_set_password(
+  p_user_id  uuid,
+  p_password text
+)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+begin
+  perform public.require_app_admin();
+
+  if length(coalesce(p_password, '')) < 8 then
+    raise exception 'The password must be at least 8 characters.'
+      using errcode = '22023';
+  end if;
+
+  update auth.users
+     set encrypted_password = crypt(p_password, gen_salt('bf')),
+         email_confirmed_at = coalesce(email_confirmed_at, now()),
+         updated_at         = now()
+   where id = p_user_id;
+
+  if not found then
+    raise exception 'That account no longer exists.' using errcode = 'P0002';
+  end if;
+
+  -- Existing sessions keep working on a password change unless they are
+  -- cleared, which is not what someone resetting a forgotten password
+  -- expects. Signing the account out everywhere is the safer default.
+  begin
+    delete from auth.sessions where user_id = p_user_id;
+  exception
+    when undefined_table then null;
+  end;
+end;
+$$;
+
+-- Renaming an account moves its email, its metadata and its identity row
+-- together. Miss the identity row and sign-in starts failing for reasons
+-- that are very hard to see.
+create or replace function public.admin_set_username(
+  p_user_id  uuid,
+  p_username text
+)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_name  text := btrim(coalesce(p_username, ''));
+  v_email text;
+begin
+  perform public.require_app_admin();
+  v_email := public.admin_username_email(v_name);
+
+  if not exists (select 1 from auth.users u where u.id = p_user_id) then
+    raise exception 'That account no longer exists.' using errcode = 'P0002';
+  end if;
+
+  if exists (
+    select 1 from auth.users u
+     where u.email = v_email and u.id <> p_user_id
+  ) then
+    raise exception 'The username "%" is already taken.', v_name
+      using errcode = '23505';
+  end if;
+
+  update auth.users
+     set email              = v_email,
+         raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb)
+                                || jsonb_build_object(
+                                     'username', v_name,
+                                     'display_name', v_name
+                                   ),
+         updated_at         = now()
+   where id = p_user_id;
+
+  update auth.identities
+     set identity_data = coalesce(identity_data, '{}'::jsonb)
+                           || jsonb_build_object('email', v_email),
+         updated_at    = now()
+   where user_id = p_user_id
+     and provider = 'email';
+end;
+$$;
+
+-- Deleting an account deletes everything it ever recorded: jobs,
+-- customers, expenses and photos all hang off auth.users with ON DELETE
+-- CASCADE. There is no undo, which is why the console shows the row counts
+-- and asks the caller to type the username back.
+create or replace function public.admin_delete_user(p_user_id uuid)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  me uuid;
+begin
+  me := public.require_app_admin();
+
+  if p_user_id = me then
+    raise exception 'You cannot delete the account you are signed in with.'
+      using errcode = '42501';
+  end if;
+
+  -- Belt and braces: the check above already stops the usual case, but an
+  -- administrator must not be removable by another administrator either,
+  -- or the app can be left with nobody who can manage it.
+  if exists (select 1 from public.app_admins a where a.user_id = p_user_id) then
+    raise exception 'Administrator accounts cannot be deleted.'
+      using errcode = '42501';
+  end if;
+
+  if not exists (select 1 from auth.users u where u.id = p_user_id) then
+    raise exception 'That account no longer exists.' using errcode = 'P0002';
+  end if;
+
+  -- Stored files are not rows and do not cascade. Their keys begin with
+  -- the owner's user id, which is what makes them findable here.
+  if to_regclass('storage.objects') is not null then
+    begin
+      delete from storage.objects
+       where bucket_id = 'work-log-media'
+         and split_part(name, '/', 1) = p_user_id::text;
+    exception
+      when others then
+        raise warning 'Could not remove stored files for %; delete them from the Storage dashboard.', p_user_id;
+    end;
+  end if;
+
+  delete from auth.users where id = p_user_id;
+end;
+$$;
+
+-- The functions are self-guarding, but there is no reason for a signed-out
+-- visitor to be able to call them at all.
+revoke all on function public.is_app_admin()                       from public;
+revoke all on function public.require_app_admin()                  from public;
+revoke all on function public.admin_username_email(text)           from public;
+revoke all on function public.admin_list_users()                   from public;
+revoke all on function public.admin_create_user(text, text)        from public;
+revoke all on function public.admin_set_password(uuid, text)       from public;
+revoke all on function public.admin_set_username(uuid, text)       from public;
+revoke all on function public.admin_delete_user(uuid)              from public;
+
+grant execute on function public.is_app_admin()                    to authenticated;
+grant execute on function public.admin_list_users()                to authenticated;
+grant execute on function public.admin_create_user(text, text)     to authenticated;
+grant execute on function public.admin_set_password(uuid, text)    to authenticated;
+grant execute on function public.admin_set_username(uuid, text)    to authenticated;
+grant execute on function public.admin_delete_user(uuid)           to authenticated;
+
+-- ---------------------------------------------------------------------
 -- Row Level Security — every row is private to the user who created it
 -- ---------------------------------------------------------------------
 alter table public.customers     enable row level security;
@@ -455,6 +854,7 @@ alter table public.jobs          enable row level security;
 alter table public.expenses      enable row level security;
 alter table public.media         enable row level security;
 alter table public.user_settings enable row level security;
+alter table public.app_admins    enable row level security;
 
 drop policy if exists "customers are private" on public.customers;
 create policy "customers are private"
@@ -495,6 +895,18 @@ create policy "settings are private"
   to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+-- SELECT only, and only your own row. There is deliberately no INSERT,
+-- UPDATE or DELETE policy: with row level security on, an operation with
+-- no policy is denied, so administrator rights cannot be granted or
+-- revoked through the API by anyone at all. The only way in is
+-- provision-user.sql, run against the database directly.
+drop policy if exists "see whether you are an admin" on public.app_admins;
+create policy "see whether you are an admin"
+  on public.app_admins
+  for select
+  to authenticated
+  using (auth.uid() = user_id);
 
 -- ---------------------------------------------------------------------
 -- Storage — the photo bucket
@@ -676,4 +1088,19 @@ begin
 
     raise notice 'Login "%" already existed (%) — password reset.', v_username, v_email;
   end if;
+
+  -- This account is the administrator: the one that can create, rename,
+  -- re-password and delete the others from inside the app.
+  --
+  -- The grant happens here, against the database directly, and nowhere
+  -- else. public.app_admins has row level security on and no INSERT policy
+  -- at all, so nothing reached through the API — not even this account —
+  -- can add a second administrator or promote an account it creates.
+  -- Making someone else an administrator means editing and running this
+  -- file, which is the intended amount of friction.
+  insert into public.app_admins (user_id)
+  values (v_user_id)
+  on conflict (user_id) do nothing;
+
+  raise notice 'Login "%" is the administrator.', v_username;
 end $$;

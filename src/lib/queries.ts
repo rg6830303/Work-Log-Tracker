@@ -12,6 +12,7 @@ import {
 } from "@/lib/stats";
 import {
   DEFAULT_SETTINGS,
+  type AdminAccount,
   type Customer,
   type ExpenseFilters,
   type ExpenseWithLinks,
@@ -576,5 +577,77 @@ export async function sweepIfDue(): Promise<number> {
     return Number(data) || 0;
   } catch {
     return 0;
+  }
+}
+
+// ---------------------------------------------------------------------
+// Account administration
+// ---------------------------------------------------------------------
+
+/**
+ * Three answers, not two.
+ *
+ * "not-installed" exists because of a failure mode this project has hit
+ * before: new code deploys, the SQL behind it does not get re-run, and the
+ * feature simply is not there — with the app cheerfully showing the same
+ * screen as an account that was never allowed to use it. Telling those two
+ * apart is the difference between a five-minute fix and an afternoon.
+ */
+export type AdminStatus = "admin" | "not-admin" | "not-installed";
+
+export async function getAdminStatus(): Promise<AdminStatus> {
+  try {
+    const supabase = createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("is_app_admin");
+
+    if (error) {
+      // PostgREST reports an unknown function as PGRST202. The message
+      // check covers older versions and the "schema cache" phrasing.
+      const missing =
+        error.code === "PGRST202" ||
+        error.code === "42883" ||
+        /could not find the function|does not exist|schema cache/i.test(
+          error.message ?? "",
+        );
+      return missing ? "not-installed" : "not-admin";
+    }
+
+    return data === true ? "admin" : "not-admin";
+  } catch {
+    return "not-admin";
+  }
+}
+
+/**
+ * Whether the signed-in account may manage other accounts.
+ *
+ * Answered by the database, not by comparing usernames here. The console
+ * and every action behind it ask this question independently, and the
+ * database asks it again inside each function — hiding the nav link is a
+ * courtesy, never the control.
+ */
+export async function isAdmin(): Promise<boolean> {
+  return (await getAdminStatus()) === "admin";
+}
+
+/**
+ * Every account, for the admin console. Returns an empty list rather than
+ * throwing when the caller is not an administrator, so a page that renders
+ * this by mistake shows nothing instead of an error.
+ */
+export async function getAccounts(): Promise<AdminAccount[]> {
+  try {
+    const supabase = createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("admin_list_users");
+    if (error || !data) return [];
+
+    return data.map((row) => ({
+      ...row,
+      job_count: Number(row.job_count) || 0,
+      customer_count: Number(row.customer_count) || 0,
+      expense_count: Number(row.expense_count) || 0,
+    }));
+  } catch {
+    return [];
   }
 }

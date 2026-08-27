@@ -5,10 +5,10 @@ import { SideNav, TabBar } from "@/components/Nav";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SetupNotice } from "@/components/SetupNotice";
 import { NavigationProgress } from "@/components/NavigationProgress";
-import { PlusIcon, SettingsIcon } from "@/components/icons";
+import { PlusIcon, SettingsIcon, ShieldIcon } from "@/components/icons";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getCurrentUser } from "@/lib/supabase/server";
-import { getUnpaidJobs, sweepIfDue } from "@/lib/queries";
+import { getUnpaidJobs, isAdmin, sweepIfDue } from "@/lib/queries";
 import { money, initials } from "@/lib/format";
 import { displayName } from "@/lib/username";
 import { summarize } from "@/lib/stats";
@@ -31,7 +31,7 @@ export default async function AppLayout({
   // scheduled function and no service-role key anywhere.
   await sweepIfDue();
 
-  const unpaid = await getUnpaidJobs();
+  const [unpaid, admin] = await Promise.all([getUnpaidJobs(), isAdmin()]);
   const owed = summarize(unpaid);
   const username = displayName(user) || "Account";
 
@@ -66,7 +66,7 @@ export default async function AppLayout({
           </span>
         </Link>
 
-        <SideNav owedCount={owed.unpaidCount} />
+        <SideNav owedCount={owed.unpaidCount} isAdmin={admin} />
 
         <Link
           href="/jobs/new"
@@ -146,6 +146,14 @@ export default async function AppLayout({
             {owed.outstanding > 0 && (
               <Link href="/owed" className="chip chip-unpaid nums">
                 {money(owed.outstanding)} owed
+              </Link>
+            )}
+            {/* The phone tab bar holds five, which is all that fits
+                legibly, so the admin console reaches the small screen
+                through here instead. */}
+            {admin && (
+              <Link href="/accounts" className="btn btn-sm" title="Accounts">
+                <ShieldIcon className="h-4 w-4" />
               </Link>
             )}
             <Link href="/settings" className="btn btn-sm" title="Settings">

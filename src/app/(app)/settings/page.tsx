@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 import { SettingsForm } from "@/components/SettingsForm";
 import { ConfirmSubmit } from "@/components/forms";
 import { PageHeader } from "@/components/ui";
-import { TrashIcon } from "@/components/icons";
+import { ShieldIcon, TrashIcon, WarningIcon } from "@/components/icons";
 import { sweepNow } from "@/app/actions/settings";
 import {
+  getAdminStatus,
   getArchiveCandidates,
   getArchivedCustomers,
   getSettings,
@@ -19,9 +20,10 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const user = await getCurrentUser();
-  const [settings, archived] = await Promise.all([
+  const [settings, archived, adminStatus] = await Promise.all([
     getSettings(),
     getArchivedCustomers(),
+    getAdminStatus(),
   ]);
 
   const candidates = user ? await getArchiveCandidates(user.id) : [];
@@ -110,6 +112,57 @@ export default async function SettingsPage() {
           <TrashIcon className="h-4 w-4" /> Open the Trash
         </Link>
       </section>
+
+      {/* The one case worth explaining rather than hiding: this build has
+          the console but the database it is pointed at has not had the SQL
+          re-run, so the feature is simply absent. Shown to everyone signed
+          in, because until the schema is applied there is no way to know
+          who the administrator is. */}
+      {adminStatus === "not-installed" && (
+        <section
+          className="mt-6 rounded-lg border p-4"
+          style={{
+            backgroundColor: "rgb(var(--warn-soft))",
+            borderColor: "rgb(var(--warn) / 0.4)",
+          }}
+        >
+          <p
+            className="flex items-center gap-2 text-sm font-bold"
+            style={{ color: "rgb(var(--warn))" }}
+          >
+            <WarningIcon className="h-4 w-4 shrink-0" />
+            Account management needs a database update
+          </p>
+          <p className="mt-2 text-sm">
+            This deployment can manage sign-in accounts, but the database it
+            is pointed at has not been updated for it yet, so the screen is
+            not available to anyone.
+          </p>
+          <p className="muted mt-2 text-sm">
+            Run <code className="text-xs">supabase/schema.sql</code> against
+            it again — through the Database setup workflow, or by pasting it
+            into the SQL Editor. It is safe to re-run and leaves your jobs,
+            customers and expenses untouched.
+          </p>
+        </section>
+      )}
+
+      {/* Administrator only. Rendered from the database's answer, not from
+          a username comparison — and the page it links to checks again. */}
+      {adminStatus === "admin" && (
+        <section className="card mt-6 flex flex-wrap items-center justify-between gap-3 p-5">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight">Accounts</h2>
+            <p className="muted mt-1 text-sm">
+              Add a sign-in for someone else, change a username or password,
+              or remove an account. Only you can see this.
+            </p>
+          </div>
+          <Link href="/accounts" className="btn">
+            <ShieldIcon className="h-4 w-4" /> Manage accounts
+          </Link>
+        </section>
+      )}
     </div>
   );
 }

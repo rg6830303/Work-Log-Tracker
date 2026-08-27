@@ -10,6 +10,7 @@ import {
   PeopleIcon,
   ReceiptIcon,
   SettingsIcon,
+  ShieldIcon,
   TruckIcon,
 } from "@/components/icons";
 import { stagger } from "@/lib/motion";
@@ -34,6 +35,22 @@ const ITEMS: NavItem[] = [
 ];
 
 /**
+ * Only the administrator sees this, and only ever as a convenience — the
+ * page behind it 404s and every action it offers is refused by the
+ * database for anyone else. Hiding a link is not a permission.
+ */
+const ADMIN_ITEM: NavItem = {
+  href: "/accounts",
+  label: "Accounts",
+  short: "Users",
+  Icon: ShieldIcon,
+};
+
+function itemsFor(isAdmin: boolean): NavItem[] {
+  return isAdmin ? [...ITEMS, ADMIN_ITEM] : ITEMS;
+}
+
+/**
  * What the phone tab bar shows. Five is the most that fits legibly across a
  * phone, so this is the five you reach for standing in someone's kitchen;
  * Reports, Taxes and Settings are a tap away from the dashboard and the
@@ -50,12 +67,18 @@ function isActive(pathname: string, href: string) {
 }
 
 /** Sidebar navigation, shown from `lg` up. */
-export function SideNav({ owedCount }: { owedCount: number }) {
+export function SideNav({
+  owedCount,
+  isAdmin = false,
+}: {
+  owedCount: number;
+  isAdmin?: boolean;
+}) {
   const pathname = usePathname();
 
   return (
     <nav className="space-y-1">
-      {ITEMS.map(({ href, label, Icon }, index) => {
+      {itemsFor(isAdmin).map(({ href, label, Icon }, index) => {
         const active = isActive(pathname, href);
         return (
           <Link
