@@ -5,7 +5,7 @@ import { SetupNotice } from "@/components/SetupNotice";
 import { CheckIcon, WarningIcon } from "@/components/icons";
 import { isSupabaseConfigured } from "@/lib/env";
 import { getSetupStatus, supabaseProjectRef } from "@/lib/setup-status";
-import { SETUP_SQL } from "@/lib/setup-sql";
+import { SCHEMA_SQL, SETUP_SQL } from "@/lib/setup-sql";
 
 export const metadata: Metadata = { title: "Set up the database" };
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ export default async function SetupPage() {
 
   if (status.state === "ready") {
     return (
-      <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-5 py-16">
+      <main className="mx-auto max-w-3xl px-5 py-12">
         <div className="card p-7">
           <div
             className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl"
@@ -43,8 +43,8 @@ export default async function SetupPage() {
           <p className="muted mt-2 text-sm">
             The tables exist on project{" "}
             <code className="text-xs">{projectRef}</code>, so there is nothing
-            to run. This page hides the setup SQL once that is true, because it
-            contains the initial password.
+            you have to run. This page hides the first-time setup SQL once that
+            is true, because it contains the initial password.
           </p>
           <Link href="/login" className="btn btn-primary mt-6">
             Go to sign in
@@ -54,6 +54,38 @@ export default async function SetupPage() {
             <code className="text-[11px]">v_password</code> in{" "}
             <code className="text-[11px]">supabase/provision-user.sql</code> and
             run that file again — re-running resets it.
+          </p>
+        </div>
+
+        {/* The upgrade path. A deployment whose tables were created by an
+            older version of this app is missing whatever the schema has
+            gained since — the account-management functions, most recently.
+            Unlike the full setup, the schema on its own carries no
+            password, so it can be handed over at any time. */}
+        <div className="card mt-6 p-7">
+          <h2 className="text-lg font-semibold tracking-tight">
+            Updating an existing database
+          </h2>
+          <p className="muted mt-2 text-sm">
+            If the app has been updated but this database has not — a screen
+            missing that the app says should be there, or Settings telling you
+            an update is needed — this is the fix. It is the current schema,
+            and nothing else.
+          </p>
+          <p className="muted mt-2 text-sm">
+            Every statement is written to be re-runnable, so it adds what is
+            missing and leaves everything else exactly as it is. Your jobs,
+            customers, expenses and photos are not touched, and neither are
+            any passwords.
+          </p>
+
+          <div className="mt-5">
+            <CopySql sql={SCHEMA_SQL} />
+          </div>
+
+          <p className="muted mt-4 text-sm">
+            Paste it into <strong>SQL Editor → New query</strong> on project{" "}
+            <code className="text-xs">{projectRef}</code> and hit Run.
           </p>
         </div>
       </main>

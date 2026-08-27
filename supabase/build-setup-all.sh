@@ -54,14 +54,27 @@ HEADER
   cat "$HERE/provision-user.sql"
 }
 
+# Escapes the three sequences that would break out of a template literal.
+escape_for_ts() {
+  sed -e 's/\\/\\\\/g' -e 's/`/\\`/g' -e 's/\${/\\${/g'
+}
+
 emit_ts() {
   {
     printf '// GENERATED FILE. Do not edit.\n'
     printf '// Produced by supabase/build-setup-all.sh from setup-all.sql.\n'
     printf '// Run that script and commit the result after changing any SQL.\n\n'
+    printf '/** Schema plus the sign-in account. Contains the initial password. */\n'
     printf 'export const SETUP_SQL = `'
-    # Escape the two sequences that would break out of a template literal.
-    generate | sed -e 's/\\/\\\\/g' -e 's/`/\\`/g' -e 's/\${/\\${/g'
+    generate | escape_for_ts
+    printf '`;\n\n'
+    # The schema on its own carries no credential of any kind, so it can be
+    # served at any time — including to an already-set-up deployment that
+    # needs a newer version of it. SETUP_SQL cannot, which is why these are
+    # two exports rather than one.
+    printf '/** The schema alone. No password in it, so it is safe to show at any time. */\n'
+    printf 'export const SCHEMA_SQL = `'
+    cat "$HERE/schema.sql" | escape_for_ts
     printf '`;\n'
   } > "$TS_TARGET"
 }

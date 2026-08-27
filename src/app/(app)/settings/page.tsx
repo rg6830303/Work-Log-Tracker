@@ -139,11 +139,14 @@ export default async function SettingsPage() {
             not available to anyone.
           </p>
           <p className="muted mt-2 text-sm">
-            Run <code className="text-xs">supabase/schema.sql</code> against
-            it again — through the Database setup workflow, or by pasting it
-            into the SQL Editor. It is safe to re-run and leaves your jobs,
-            customers and expenses untouched.
+            The fix is to run the current{" "}
+            <code className="text-xs">supabase/schema.sql</code> against it.
+            That page hands it to you with a copy button. It is safe to
+            re-run and leaves your jobs, customers and expenses untouched.
           </p>
+          <Link href="/setup" className="btn mt-3">
+            Get the SQL →
+          </Link>
         </section>
       )}
 
