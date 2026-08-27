@@ -804,6 +804,45 @@ begin
 end;
 $$;
 
+-- Bootstrap for a database that existed before administrators did.
+--
+-- provision-user.sql is what grants the right, but a deployment set up by
+-- an earlier version of this app has already got its account and will not
+-- be running that file again — re-running it would reset the password. So
+-- when this schema is applied to a database that has exactly one account
+-- and no administrator, that account becomes the administrator. There is
+-- only one candidate, and it is the person already using the app.
+--
+-- Anything else is left alone and said out loud: with no accounts,
+-- provision-user.sql is about to create the administrator anyway, and with
+-- several, picking one would be a guess.
+do $$
+declare
+  v_count integer;
+  v_id    uuid;
+begin
+  if exists (select 1 from public.app_admins) then
+    return;
+  end if;
+
+  -- Counted and fetched separately: there is no min() for uuid before
+  -- PostgreSQL 18, and Supabase is on 17.
+  select count(*) into v_count from auth.users;
+
+  if v_count = 1 then
+    select id into v_id from auth.users limit 1;
+    insert into public.app_admins (user_id) values (v_id)
+    on conflict (user_id) do nothing;
+    raise notice 'The only existing account is now the administrator.';
+  elsif v_count = 0 then
+    raise notice 'No accounts yet — provision-user.sql creates the administrator.';
+  else
+    raise warning 'There are % accounts and no administrator, so none was '
+      'chosen. Set v_username in provision-user.sql to the one you want and '
+      'run that file.', v_count;
+  end if;
+end $$;
+
 -- The functions are self-guarding, but there is no reason for a signed-out
 -- visitor to be able to call them at all.
 revoke all on function public.is_app_admin()                       from public;
