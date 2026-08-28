@@ -1,52 +1,81 @@
+"use client";
+
 import Link from "next/link";
-import { Suspense } from "react";
-import { redirect } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { SideNav, TabBar } from "@/components/Nav";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { SetupNotice } from "@/components/SetupNotice";
-import { NavigationProgress } from "@/components/NavigationProgress";
 import { PlusIcon, SettingsIcon, ShieldIcon } from "@/components/icons";
-import { isSupabaseConfigured } from "@/lib/env";
-import { getCurrentUser } from "@/lib/supabase/server";
+import { isConfigured } from "@/lib/supabase/browser";
+import { useRequireSession, signOut } from "@/lib/use-session";
 import { getUnpaidJobs, isAdmin, sweepIfDue } from "@/lib/queries";
 import { money, initials } from "@/lib/format";
 import { displayName } from "@/lib/username";
-import { summarize } from "@/lib/stats";
+import { summarize, EMPTY_TOTALS, type Totals } from "@/lib/stats";
 
-export const dynamic = "force-dynamic";
-
-export default async function AppLayout({
+export default function AppLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  if (!isSupabaseConfigured) return <SetupNotice />;
+  const { user, loading } = useRequireSession();
+  const pathname = usePathname();
 
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  const [owed, setOwed] = useState<Totals>(EMPTY_TOTALS);
+  const [admin, setAdmin] = useState(false);
 
-  // Auto-delete runs from here rather than a cron job: this layout renders
-  // on every page, and sweepIfDue() throttles itself to once a day. That
-  // keeps the whole feature inside the user's own session, with no
-  // scheduled function and no service-role key anywhere.
-  await sweepIfDue();
+  // Re-read on every screen change. There is no server to revalidate a
+  // cache, so the badge and the Accounts tab refresh by being asked again
+  // whenever you move around — which is also exactly when they could have
+  // gone stale.
+  useEffect(() => {
+    if (!user) return;
+    let live = true;
 
-  const [unpaid, admin] = await Promise.all([getUnpaidJobs(), isAdmin()]);
-  const owed = summarize(unpaid);
+    (async () => {
+      try {
+        // Auto-delete still runs on its own, throttled to once a day, from
+        // wherever the app happens to be opened.
+        await sweepIfDue();
+        const [unpaid, isMaster] = await Promise.all([
+          getUnpaidJobs(),
+          isAdmin(),
+        ]);
+        if (!live) return;
+        setOwed(summarize(unpaid));
+        setAdmin(isMaster);
+      } catch {
+        // A dropped signal must not blank the shell around the page.
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, [user, pathname]);
+
+  if (!isConfigured) return <SetupNotice />;
+
+  if (loading || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-6">
+        <div className="w-full max-w-sm space-y-3">
+          <div className="skeleton h-8 w-40" />
+          <div className="skeleton h-4 w-full" />
+          <div className="skeleton h-4 w-2/3" />
+        </div>
+      </div>
+    );
+  }
+
   const username = displayName(user) || "Account";
 
   return (
     <div className="flex min-h-screen">
-      <Suspense fallback={null}>
-        <NavigationProgress />
-      </Suspense>
-
       {/* Sidebar */}
       <aside className="surface sticky top-0 hidden h-screen w-64 shrink-0 border-r p-4 lg:flex lg:flex-col">
-        <Link
-          href="/"
-          className="anim-fade-in mb-6 flex items-center gap-2.5 px-2"
-        >
+        <Link href="/" className="anim-fade-in mb-6 flex items-center gap-2.5 px-2">
           <span
             className="flex h-9 w-9 items-center justify-center rounded-lg text-sm font-black"
             style={{
@@ -61,7 +90,7 @@ export default async function AppLayout({
               Work Log
             </span>
             <span className="muted block whitespace-nowrap text-xs leading-tight">
-              Hours & money owed
+              Hours &amp; money owed
             </span>
           </span>
         </Link>
@@ -119,11 +148,9 @@ export default async function AppLayout({
             <ThemeToggle />
           </div>
 
-          <form action="/auth/signout" method="post">
-            <button type="submit" className="btn btn-sm w-full">
-              Sign out
-            </button>
-          </form>
+          <button type="button" className="btn btn-sm w-full" onClick={signOut}>
+            Sign out
+          </button>
         </div>
       </aside>
 
@@ -148,9 +175,6 @@ export default async function AppLayout({
                 {money(owed.outstanding)} owed
               </Link>
             )}
-            {/* The phone tab bar holds five, which is all that fits
-                legibly, so the admin console reaches the small screen
-                through here instead. */}
             {admin && (
               <Link href="/accounts" className="btn btn-sm" title="Accounts">
                 <ShieldIcon className="h-4 w-4" />
@@ -160,11 +184,14 @@ export default async function AppLayout({
               <SettingsIcon className="h-4 w-4" />
             </Link>
             <ThemeToggle />
-            <form action="/auth/signout" method="post">
-              <button type="submit" className="btn btn-sm" title="Sign out">
-                Out
-              </button>
-            </form>
+            <button
+              type="button"
+              className="btn btn-sm"
+              title="Sign out"
+              onClick={signOut}
+            >
+              Out
+            </button>
           </div>
         </header>
 

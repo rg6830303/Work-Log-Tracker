@@ -1,5 +1,8 @@
+"use client";
+
+import { useData } from "@/lib/use-data";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import type { Metadata } from "next";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { getJobsInRange } from "@/lib/queries";
 import {
@@ -17,8 +20,6 @@ import { groupByPeriod, summarize } from "@/lib/stats";
 import { stagger } from "@/lib/motion";
 import type { PeriodKey } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Reports" };
-export const dynamic = "force-dynamic";
 
 const PERIODS: { key: PeriodKey; label: string; unit: string }[] = [
   { key: "week", label: "Weekly", unit: "week" },
@@ -39,19 +40,16 @@ function spanStart(period: PeriodKey, today: string): string {
   return `${Number(startOfYear(today).slice(0, 4)) - 4}-01-01`;
 }
 
-export default async function ReportsPage({
-  searchParams,
-}: {
-  searchParams: { period?: string; span?: string };
-}) {
+export default function ReportsPage() {
+  const searchParams = useSearchParams();
   const period: PeriodKey = (["week", "month", "year"] as PeriodKey[]).includes(
-    searchParams.period as PeriodKey,
+    searchParams.get("period") as PeriodKey,
   )
-    ? (searchParams.period as PeriodKey)
+    ? (searchParams.get("period") as PeriodKey)
     : "month";
 
-  const span = SPANS.some((s) => s.key === searchParams.span)
-    ? (searchParams.span as string)
+  const span = SPANS.some((s) => s.key === searchParams.get("span"))
+    ? (searchParams.get("span") as string)
     : "recent";
 
   const today = todayISO();
@@ -63,7 +61,22 @@ export default async function ReportsPage({
         : spanStart(period, today);
   const to = span === "this-year" ? endOfPeriod(today, "year") : null;
 
-  const jobs = await getJobsInRange(from, to);
+  const LOADED = useData(async () => {
+    const jobs = await getJobsInRange(from, to);
+    return { jobs };
+  }, [searchParams.toString()]);
+
+  if (!LOADED.data) {
+    return (
+      <div className="space-y-4">
+        <div className="skeleton h-9 w-56" />
+        <div className="skeleton h-24 w-full" />
+        <div className="skeleton h-64 w-full" />
+      </div>
+    );
+  }
+
+  const { jobs } = LOADED.data;
   const buckets = groupByPeriod(jobs, period);
   const totals = summarize(jobs);
   const unit = PERIODS.find((p) => p.key === period)?.unit ?? "month";

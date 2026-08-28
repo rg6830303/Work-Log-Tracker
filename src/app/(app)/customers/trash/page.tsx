@@ -1,28 +1,42 @@
+"use client";
+
+import { useData } from "@/lib/use-data";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import type { Metadata } from "next";
 import { ConfirmSubmit, SubmitButton } from "@/components/forms";
+import { ActionForm } from "@/components/ActionForm";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { RestoreIcon } from "@/components/icons";
-import { purgeCustomer, restoreCustomer } from "@/app/actions/customers";
+import { purgeCustomer, restoreCustomer } from "@/lib/mutations";
 import { getArchivedCustomers, getJobsInRange, getSettings } from "@/lib/queries";
 import { daysBetween, formatDate, todayISO } from "@/lib/dates";
 import { money, plural } from "@/lib/format";
 import { customerBalances } from "@/lib/stats";
 import { stagger } from "@/lib/motion";
 
-export const metadata: Metadata = { title: "Trash" };
-export const dynamic = "force-dynamic";
 
-export default async function TrashPage({
-  searchParams,
-}: {
-  searchParams: { kept?: string; clash?: string };
-}) {
-  const [archived, jobs, settings] = await Promise.all([
+export default function TrashPage() {
+  const searchParams = useSearchParams();
+  const LOADED = useData(async () => {
+    const [archived, jobs, settings] = await Promise.all([
     getArchivedCustomers(),
     getJobsInRange(),
     getSettings(),
-  ]);
+    ]);
+    return { archived, jobs, settings };
+  }, [searchParams.toString()]);
+
+  if (!LOADED.data) {
+    return (
+      <div className="space-y-4">
+        <div className="skeleton h-9 w-56" />
+        <div className="skeleton h-24 w-full" />
+        <div className="skeleton h-64 w-full" />
+      </div>
+    );
+  }
+
+  const { archived, jobs, settings } = LOADED.data;
 
   const balancesById = new Map(
     customerBalances(jobs).map((balance) => [balance.customerId, balance]),
@@ -41,7 +55,7 @@ export default async function TrashPage({
         }
       />
 
-      {searchParams.kept === "1" && (
+      {searchParams.get("kept") === "1" && (
         <p
           className="mb-4 rounded-lg px-3 py-2 text-sm font-medium"
           style={{
@@ -56,7 +70,7 @@ export default async function TrashPage({
         </p>
       )}
 
-      {searchParams.clash === "1" && (
+      {searchParams.get("clash") === "1" && (
         <p
           className="mb-4 rounded-lg px-3 py-2 text-sm font-medium"
           style={{
@@ -98,7 +112,7 @@ export default async function TrashPage({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <Link
-                      href={`/customers/${customer.id}`}
+                      href={`/customers/view/?id=${customer.id}`}
                       className="block truncate font-semibold hover:underline"
                     >
                       {customer.name}
@@ -122,15 +136,15 @@ export default async function TrashPage({
                 )}
 
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <form action={restoreCustomer}>
+                  <ActionForm action={restoreCustomer}>
                     <input type="hidden" name="id" value={customer.id} />
                     <SubmitButton className="btn btn-sm btn-primary" pendingLabel="…">
                       <RestoreIcon className="h-3.5 w-3.5" /> Restore
                     </SubmitButton>
-                  </form>
+                  </ActionForm>
 
                   {canPurge ? (
-                    <form action={purgeCustomer}>
+                    <ActionForm action={purgeCustomer}>
                       <input type="hidden" name="id" value={customer.id} />
                       <ConfirmSubmit
                         className="btn btn-sm btn-danger"
@@ -139,7 +153,7 @@ export default async function TrashPage({
                       >
                         Delete for good
                       </ConfirmSubmit>
-                    </form>
+                    </ActionForm>
                   ) : (
                     <span className="muted text-xs">
                       Kept — has job history

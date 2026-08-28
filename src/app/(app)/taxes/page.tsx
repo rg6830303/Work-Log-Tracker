@@ -1,5 +1,8 @@
+"use client";
+
+import { useData } from "@/lib/use-data";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import type { Metadata } from "next";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { WarningIcon } from "@/components/icons";
 import { getExpensesInRange, getJobsInRange, getSettings } from "@/lib/queries";
@@ -14,16 +17,11 @@ import {
 } from "@/lib/tax";
 import { todayISO } from "@/lib/dates";
 
-export const metadata: Metadata = { title: "Taxes" };
-export const dynamic = "force-dynamic";
 
-export default async function TaxesPage({
-  searchParams,
-}: {
-  searchParams: { year?: string };
-}) {
+export default function TaxesPage() {
+  const searchParams = useSearchParams();
   const thisYear = Number(todayISO().slice(0, 4));
-  const parsed = Number.parseInt(searchParams.year ?? "", 10);
+  const parsed = Number.parseInt(searchParams.get("year") ?? "", 10);
   const year =
     Number.isFinite(parsed) && parsed >= 2000 && parsed <= thisYear + 1
       ? parsed
@@ -32,11 +30,26 @@ export default async function TaxesPage({
   const from = `${year}-01-01`;
   const to = `${year}-12-31`;
 
-  const [jobs, expenses, settings] = await Promise.all([
+  const LOADED = useData(async () => {
+    const [jobs, expenses, settings] = await Promise.all([
     getJobsInRange(from, to),
     getExpensesInRange(from, to),
     getSettings(),
-  ]);
+    ]);
+    return { jobs, expenses, settings };
+  }, [searchParams.toString()]);
+
+  if (!LOADED.data) {
+    return (
+      <div className="space-y-4">
+        <div className="skeleton h-9 w-56" />
+        <div className="skeleton h-24 w-full" />
+        <div className="skeleton h-64 w-full" />
+      </div>
+    );
+  }
+
+  const { jobs, expenses, settings } = LOADED.data;
 
   const income = summarize(jobs);
   const spend = summarizeExpenses(expenses);

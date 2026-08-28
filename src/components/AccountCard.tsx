@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { useFormState } from "react-dom";
 import { SubmitButton } from "@/components/forms";
+import { ActionForm } from "@/components/ActionForm";
 import { ErrorNote, Field } from "@/components/ui";
 import { TrashIcon, WarningIcon } from "@/components/icons";
 import {
   deleteAccount,
   renameAccount,
   resetAccountPassword,
-} from "@/app/actions/admin";
+} from "@/lib/mutations";
 import { IDLE } from "@/lib/action-state";
 import { MIN_PASSWORD_LENGTH, generatePassword } from "@/lib/password";
 import { formatDate } from "@/lib/dates";
@@ -153,22 +153,6 @@ function Panel({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Result({ state }: { state: { error: string | null; message?: string } }) {
-  if (state.error) return <ErrorNote>{state.error}</ErrorNote>;
-  if (!state.message) return null;
-  return (
-    <p
-      role="status"
-      className="anim-fade-up rounded-lg px-3 py-2 text-sm font-medium"
-      style={{
-        backgroundColor: "rgb(var(--ok-soft))",
-        color: "rgb(var(--ok))",
-      }}
-    >
-      {state.message}
-    </p>
-  );
-}
 
 function RenamePanel({
   account,
@@ -177,11 +161,10 @@ function RenamePanel({
   account: AdminAccount;
   onDone: () => void;
 }) {
-  const [state, formAction] = useFormState(renameAccount, IDLE);
 
   return (
     <Panel>
-      <form action={formAction} className="space-y-3">
+      <ActionForm action={(fd) => renameAccount(IDLE, fd)} className="space-y-3">
         <input type="hidden" name="user_id" value={account.id} />
         <Field
           label="New username"
@@ -201,7 +184,6 @@ function RenamePanel({
           />
         </Field>
 
-        <Result state={state} />
 
         <div className="flex justify-end gap-2">
           <button type="button" className="btn btn-sm" onClick={onDone}>
@@ -211,7 +193,7 @@ function RenamePanel({
             Save username
           </SubmitButton>
         </div>
-      </form>
+      </ActionForm>
     </Panel>
   );
 }
@@ -223,16 +205,13 @@ function PasswordPanel({
   account: AdminAccount;
   onDone: () => void;
 }) {
-  const [state, formAction] = useFormState(resetAccountPassword, IDLE);
   const [password, setPassword] = useState("");
 
   return (
     <Panel>
-      <form
-        action={(formData) => {
-          formAction(formData);
-          setPassword("");
-        }}
+      <ActionForm
+        action={(formData) => resetAccountPassword(IDLE, formData)}
+        onDone={() => setPassword("")}
         className="space-y-3"
       >
         <input type="hidden" name="user_id" value={account.id} />
@@ -264,7 +243,6 @@ function PasswordPanel({
           </div>
         </Field>
 
-        <Result state={state} />
 
         <div className="flex justify-end gap-2">
           <button type="button" className="btn btn-sm" onClick={onDone}>
@@ -274,7 +252,7 @@ function PasswordPanel({
             Set password
           </SubmitButton>
         </div>
-      </form>
+      </ActionForm>
     </Panel>
   );
 }
@@ -292,7 +270,6 @@ function DeletePanel({
   account: AdminAccount;
   onDone: () => void;
 }) {
-  const [state, formAction] = useFormState(deleteAccount, IDLE);
   const [typed, setTyped] = useState("");
 
   const records =
@@ -301,7 +278,7 @@ function DeletePanel({
 
   return (
     <Panel>
-      <form action={formAction} className="space-y-3">
+      <ActionForm action={(fd) => resetAccountPassword(IDLE, fd)} className="space-y-3">
         <input type="hidden" name="user_id" value={account.id} />
 
         <p
@@ -337,7 +314,6 @@ function DeletePanel({
           />
         </Field>
 
-        <Result state={state} />
 
         <div className="flex justify-end gap-2">
           <button type="button" className="btn btn-sm" onClick={onDone}>
@@ -353,7 +329,7 @@ function DeletePanel({
             <TrashIcon className="h-4 w-4" /> Delete this account
           </SubmitButton>
         </div>
-      </form>
+      </ActionForm>
     </Panel>
   );
 }

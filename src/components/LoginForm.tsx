@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { supabase } from "@/lib/supabase/browser";
 import { usernameToEmail } from "@/lib/username";
 import { Field } from "@/components/ui";
 import { delay } from "@/lib/motion";
@@ -12,14 +12,7 @@ import { delay } from "@/lib/motion";
  * (supabase/provision-user.sql) rather than through a public signup form,
  * so a deployment on a public URL cannot collect strangers' accounts.
  */
-export function LoginForm({
-  supabaseUrl,
-  supabaseAnonKey,
-}: {
-  /** Resolved on the server; see lib/supabase/client.ts for why. */
-  supabaseUrl: string;
-  supabaseAnonKey: string;
-}) {
+export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -50,8 +43,7 @@ export function LoginForm({
     setError(null);
 
     try {
-      const supabase = createSupabaseBrowserClient(supabaseUrl, supabaseAnonKey);
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const { error: signInError } = await supabase().auth.signInWithPassword({
         email: usernameToEmail(username),
         password,
       });

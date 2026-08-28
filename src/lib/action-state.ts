@@ -6,6 +6,15 @@
  * success — Settings, mainly, where you flip a switch and want to be told
  * it landed without being thrown to another screen.
  */
-export type ActionState = { error: string | null; message?: string };
+export type ActionState = {
+  error: string | null;
+  message?: string;
+  /**
+   * Where to go when this succeeded. Returned rather than performed:
+   * nothing in a static build can call `redirect()`, so `useAction`
+   * navigates on the caller's behalf.
+   */
+  redirectTo?: string;
+};
 
 export const IDLE: ActionState = { error: null };

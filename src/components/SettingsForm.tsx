@@ -1,9 +1,9 @@
 "use client";
 
-import { useFormState } from "react-dom";
 import { SubmitButton } from "@/components/forms";
+import { ActionForm } from "@/components/ActionForm";
 import { ErrorNote, Field } from "@/components/ui";
-import { saveSettings } from "@/app/actions/settings";
+import { saveSettings } from "@/lib/mutations";
 import { IDLE } from "@/lib/action-state";
 import type { RetentionPeriod, Settings } from "@/lib/types";
 
@@ -15,10 +15,9 @@ const RETENTION_OPTIONS: { value: RetentionPeriod; label: string }[] = [
 ];
 
 export function SettingsForm({ settings }: { settings: Settings }) {
-  const [state, formAction] = useFormState(saveSettings, IDLE);
 
   return (
-    <form action={formAction} className="space-y-6">
+    <ActionForm action={(fd) => saveSettings(IDLE, fd)} className="space-y-6">
       {/* ---------------------------------------------------------------- */}
       <section className="card p-5">
         <h2 className="text-lg font-semibold tracking-tight">
@@ -158,24 +157,11 @@ export function SettingsForm({ settings }: { settings: Settings }) {
         </div>
       </section>
 
-      {state.error && <ErrorNote>{state.error}</ErrorNote>}
-      {state.message && !state.error && (
-        <p
-          role="status"
-          className="rounded-lg px-3 py-2 text-sm font-medium"
-          style={{
-            backgroundColor: "rgb(var(--ok-soft))",
-            color: "rgb(var(--ok))",
-          }}
-        >
-          {state.message}
-        </p>
-      )}
 
       <div className="flex justify-end">
         <SubmitButton>Save settings</SubmitButton>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 

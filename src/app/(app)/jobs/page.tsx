@@ -1,5 +1,8 @@
+"use client";
+
+import { useData } from "@/lib/use-data";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import type { Metadata } from "next";
 import { JobsTable } from "@/components/JobsTable";
 import { JobFiltersBar } from "@/components/JobFilters";
 import { EmptyState, PageHeader, Pagination, StatCard } from "@/components/ui";
@@ -9,8 +12,6 @@ import { jobsHref, sortHref } from "@/lib/urls";
 import { hoursNumber, money, plural } from "@/lib/format";
 import type { SortKey } from "@/lib/types";
 
-export const metadata: Metadata = { title: "All jobs" };
-export const dynamic = "force-dynamic";
 
 const SORTABLE: { key: SortKey; label: string }[] = [
   { key: "date", label: "Date" },
@@ -19,13 +20,26 @@ const SORTABLE: { key: SortKey; label: string }[] = [
   { key: "amount", label: "Amount" },
 ];
 
-export default async function JobsPage({
-  searchParams,
-}: {
-  searchParams: Record<string, string | string[] | undefined>;
-}) {
-  const filters = parseFilters(searchParams);
-  const [result, customers] = await Promise.all([getJobs(filters), getCustomers()]);
+export default function JobsPage() {
+  const searchParams = useSearchParams();
+  const paramsObject = Object.fromEntries(searchParams.entries());
+  const filters = parseFilters(paramsObject);
+  const LOADED = useData(async () => {
+    const [result, customers] = await Promise.all([getJobs(filters), getCustomers()]);
+    return { result, customers };
+  }, [searchParams.toString()]);
+
+  if (!LOADED.data) {
+    return (
+      <div className="space-y-4">
+        <div className="skeleton h-9 w-56" />
+        <div className="skeleton h-24 w-full" />
+        <div className="skeleton h-64 w-full" />
+      </div>
+    );
+  }
+
+  const { result, customers } = LOADED.data;
   const { jobs, totals, matched, page, pageCount, capped } = result;
 
   const sortLinks = SORTABLE.map(({ key, label }) => ({

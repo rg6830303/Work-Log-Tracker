@@ -1,14 +1,13 @@
-import { notFound } from "next/navigation";
-import type { Metadata } from "next";
+"use client";
+
+import { useSearchParams } from "next/navigation";
 import { AccountCard } from "@/components/AccountCard";
 import { NewAccountForm } from "@/components/NewAccountForm";
 import { PageHeader } from "@/components/ui";
 import { getAccounts, isAdmin } from "@/lib/queries";
-import { getCurrentUser } from "@/lib/supabase/server";
+import { useSession } from "@/lib/use-session";
+import { useData } from "@/lib/use-data";
 import { plural } from "@/lib/format";
-
-export const metadata: Metadata = { title: "Accounts" };
-export const dynamic = "force-dynamic";
 
 /**
  * The admin console: create, rename, re-password and delete sign-in
@@ -21,18 +20,44 @@ export const dynamic = "force-dynamic";
  * gets the same 404 as a page that does not exist, which tells them
  * nothing about what they are missing.
  */
-export default async function AccountsPage({
-  searchParams,
-}: {
-  searchParams: { deleted?: string; records?: string };
-}) {
-  if (!(await isAdmin())) notFound();
+export default function AccountsPage() {
+  const searchParams = useSearchParams();
+  const { user } = useSession();
 
-  const [accounts, user] = await Promise.all([getAccounts(), getCurrentUser()]);
+  const loaded = useData(async () => {
+    if (!(await isAdmin())) return { allowed: false, accounts: [] };
+    return { allowed: true, accounts: await getAccounts() };
+  });
+
+  const accounts = loaded.data?.accounts ?? [];
   const others = accounts.filter((account) => !account.is_admin);
 
-  const deleted = searchParams.deleted?.slice(0, 32);
-  const lostRecords = Number.parseInt(searchParams.records ?? "", 10);
+  const deleted = searchParams.get("deleted")?.slice(0, 32);
+  const lostRecords = Number.parseInt(searchParams.get("records") ?? "", 10);
+
+  if (loaded.loading) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <div className="skeleton h-10 w-52" />
+        <div className="skeleton h-28 w-full" />
+        <div className="skeleton h-40 w-full" />
+      </div>
+    );
+  }
+
+  // Not "you are not allowed" — as far as anyone but the administrator is
+  // concerned this screen is not here. The database refuses the calls
+  // underneath regardless of what this decided.
+  if (!loaded.data?.allowed) {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <PageHeader
+          title="Not found"
+          subtitle="There is nothing at this address."
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl">

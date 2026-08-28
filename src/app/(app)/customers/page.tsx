@@ -1,5 +1,8 @@
+"use client";
+
+import { useData } from "@/lib/use-data";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import type { Metadata } from "next";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { PinIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { getArchivedCustomers, getCustomers, getJobsInRange } from "@/lib/queries";
@@ -8,8 +11,6 @@ import { hoursNumber, initials, money, plural } from "@/lib/format";
 import { customerBalances, EMPTY_TOTALS, type CustomerBalance } from "@/lib/stats";
 import { stagger } from "@/lib/motion";
 
-export const metadata: Metadata = { title: "Customers" };
-export const dynamic = "force-dynamic";
 
 const SORTS = [
   { key: "owed", label: "Owes the most" },
@@ -18,20 +19,32 @@ const SORTS = [
   { key: "billed", label: "Lifetime billed" },
 ];
 
-export default async function CustomersPage({
-  searchParams,
-}: {
-  searchParams: { sort?: string };
-}) {
-  const sort = SORTS.some((s) => s.key === searchParams.sort)
-    ? (searchParams.sort as string)
+export default function CustomersPage() {
+  const searchParams = useSearchParams();
+  const sort = SORTS.some((s) => s.key === searchParams.get("sort"))
+    ? (searchParams.get("sort") as string)
     : "owed";
 
-  const [customers, jobs, archived] = await Promise.all([
+  const LOADED = useData(async () => {
+    const [customers, jobs, archived] = await Promise.all([
     getCustomers(),
     getJobsInRange(),
     getArchivedCustomers(),
-  ]);
+    ]);
+    return { customers, jobs, archived };
+  }, [searchParams.toString()]);
+
+  if (!LOADED.data) {
+    return (
+      <div className="space-y-4">
+        <div className="skeleton h-9 w-56" />
+        <div className="skeleton h-24 w-full" />
+        <div className="skeleton h-64 w-full" />
+      </div>
+    );
+  }
+
+  const { customers, jobs, archived } = LOADED.data;
 
   // Pinned state lives on the customer row, not on the rolled-up balance.
   const pinnedById = new Map(customers.map((c) => [c.id, c.pinned]));
@@ -125,7 +138,7 @@ export default async function CustomersPage({
           {rows.map((row, index) => (
             <li key={row.customerId}>
               <Link
-                href={`/customers/${row.customerId}`}
+                href={`/customers/view/?id=${row.customerId}`}
                 className="card card-hover anim-fade-up stagger-fast block h-full p-4"
                 style={{
                   ...stagger(index),

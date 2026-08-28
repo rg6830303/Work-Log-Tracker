@@ -148,7 +148,51 @@ job must have**.
 
 ---
 
-## Deploying it
+---
+
+## The Android app
+
+`WorkLog.apk` in this folder is the app. Copy it to the phone, open it, and
+allow installing from unknown sources when Android asks.
+
+It is a real installable app, not a shortcut to a website: every screen is
+bundled inside the APK and served from the phone. There is no Next.js
+server behind it any more and no web address to keep alive. It does still
+need the internet, because your jobs, customers and expenses live in
+Supabase — that is what lets the master account hand out logins and what
+keeps one account's books away from another's.
+
+**Rebuilding it**
+
+```bash
+npm install
+npm run apk          # static export -> Capacitor -> signed release APK
+```
+
+The APK lands in `android/app/build/outputs/apk/release/app-release.apk`.
+Copy it to the project root as `WorkLog.apk` to replace the one here.
+
+Signing lives in `android/keystore.properties` and
+`android/worklog-release.keystore`, neither of which is committed — this
+repository is public. **Keep a backup of that keystore.** Android refuses
+an update signed with a different key, so losing it means every phone has
+to uninstall and reinstall rather than update.
+
+**How it differs from the web build it replaces**
+
+- Everything runs in the browser engine on the phone. There are no server
+  components, no server actions and no middleware — the app talks straight
+  to Supabase, and row-level security is what protects the data, exactly
+  as it did before
+- Sign-in is kept on the device by `supabase-js`, so the app stays signed
+  in between shifts
+- Job, customer and expense screens address a record by query string
+  (`/jobs/edit/?id=…`) rather than a path segment, because a bundled app
+  has no server to generate a page per record
+
+---
+
+## Setting up the database
 
 You need two free accounts: [Supabase](https://supabase.com) for the
 database and [Vercel](https://vercel.com) for the hosting.

@@ -1,6 +1,6 @@
-import "server-only";
+"use client";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { supabase as client } from "@/lib/supabase/browser";
 import { isValidISO, presetRange } from "@/lib/dates";
 import { isExpenseCategory } from "@/lib/tax";
 import {
@@ -105,7 +105,7 @@ export type JobsResult = {
  * result set rather than one page of it.
  */
 export async function getJobs(filters: JobFilters): Promise<JobsResult> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
 
   let query = supabase.from("jobs").select(JOB_SELECT).limit(FETCH_CAP);
 
@@ -156,7 +156,7 @@ export async function getJobsInRange(
   from?: string | null,
   to?: string | null,
 ): Promise<JobWithCustomer[]> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   let query = supabase.from("jobs").select(JOB_SELECT).limit(FETCH_CAP);
   if (from) query = query.gte("job_date", from);
   if (to) query = query.lte("job_date", to);
@@ -168,7 +168,7 @@ export async function getJobsInRange(
 
 /** Only the jobs that still owe money, oldest debt first. */
 export async function getUnpaidJobs(): Promise<JobWithCustomer[]> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   const { data, error } = await supabase
     .from("jobs")
     .select(JOB_SELECT)
@@ -181,7 +181,7 @@ export async function getUnpaidJobs(): Promise<JobWithCustomer[]> {
 }
 
 export async function getJob(id: string): Promise<JobWithCustomer | null> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   const { data, error } = await supabase
     .from("jobs")
     .select(JOB_SELECT)
@@ -202,7 +202,7 @@ export async function getJob(id: string): Promise<JobWithCustomer | null> {
  * the sweep is safe to run unattended.
  */
 export async function getCustomers(): Promise<Customer[]> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   const { data, error } = await supabase
     .from("customers")
     .select("*")
@@ -217,7 +217,7 @@ export async function getCustomers(): Promise<Customer[]> {
 
 /** What is in the Trash, most recently archived first. */
 export async function getArchivedCustomers(): Promise<Customer[]> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   const { data, error } = await supabase
     .from("customers")
     .select("*")
@@ -230,7 +230,7 @@ export async function getArchivedCustomers(): Promise<Customer[]> {
 }
 
 export async function getCustomer(id: string): Promise<Customer | null> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   const { data, error } = await supabase
     .from("customers")
     .select("*")
@@ -242,7 +242,7 @@ export async function getCustomer(id: string): Promise<Customer | null> {
 }
 
 export async function getCustomerJobs(customerId: string): Promise<JobWithCustomer[]> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   const { data, error } = await supabase
     .from("jobs")
     .select(JOB_SELECT)
@@ -276,7 +276,7 @@ function sanitizeSearch(raw: string): string {
  * Settings is saved.
  */
 export async function getSettings(): Promise<Settings> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   const { data, error } = await supabase
     .from("user_settings")
     .select("*")
@@ -320,7 +320,7 @@ export type ArchiveCandidate = {
 export async function getArchiveCandidates(
   userId: string,
 ): Promise<ArchiveCandidate[]> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   const { data, error } = await supabase.rpc("customers_due_for_archive", {
     p_user_id: userId,
   });
@@ -380,7 +380,7 @@ export type ExpensesResult = {
 export async function getExpenses(
   filters: ExpenseFilters,
 ): Promise<ExpensesResult> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
 
   let query = supabase.from("expenses").select(EXPENSE_SELECT).limit(FETCH_CAP);
 
@@ -419,7 +419,7 @@ export async function getExpensesInRange(
   from?: string | null,
   to?: string | null,
 ): Promise<ExpenseWithLinks[]> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   let query = supabase.from("expenses").select(EXPENSE_SELECT).limit(FETCH_CAP);
   if (from) query = query.gte("expense_date", from);
   if (to) query = query.lte("expense_date", to);
@@ -432,7 +432,7 @@ export async function getExpensesInRange(
 }
 
 export async function getExpense(id: string): Promise<ExpenseWithLinks | null> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   const { data, error } = await supabase
     .from("expenses")
     .select(EXPENSE_SELECT)
@@ -447,7 +447,7 @@ export async function getExpense(id: string): Promise<ExpenseWithLinks | null> {
 export async function getExpensesForJob(
   jobId: string,
 ): Promise<ExpenseWithLinks[]> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   const { data, error } = await supabase
     .from("expenses")
     .select(EXPENSE_SELECT)
@@ -478,7 +478,7 @@ const SIGNED_URL_TTL = 60 * 60;
 async function withSignedUrls(rows: Media[]): Promise<MediaWithUrl[]> {
   if (!rows.length) return [];
 
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   const { data, error } = await supabase.storage
     .from(MEDIA_BUCKET)
     .createSignedUrls(
@@ -498,7 +498,7 @@ async function withSignedUrls(rows: Media[]): Promise<MediaWithUrl[]> {
 }
 
 export async function getJobMedia(jobId: string): Promise<MediaWithUrl[]> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   const { data, error } = await supabase
     .from("media")
     .select("*")
@@ -512,7 +512,7 @@ export async function getJobMedia(jobId: string): Promise<MediaWithUrl[]> {
 export async function getExpenseMedia(
   expenseId: string,
 ): Promise<MediaWithUrl[]> {
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   const { data, error } = await supabase
     .from("media")
     .select("*")
@@ -530,7 +530,7 @@ export async function getMediaCounts(
   const counts = new Map<string, number>();
   if (!jobIds.length) return counts;
 
-  const supabase = createSupabaseServerClient();
+  const supabase = client();
   const { data, error } = await supabase
     .from("media")
     .select("job_id")
@@ -571,7 +571,7 @@ export async function sweepIfDue(): Promise<number> {
       }
     }
 
-    const supabase = createSupabaseServerClient();
+    const supabase = client();
     const { data, error } = await supabase.rpc("sweep_customers");
     if (error) return 0;
     return Number(data) || 0;
@@ -597,7 +597,7 @@ export type AdminStatus = "admin" | "not-admin" | "not-installed";
 
 export async function getAdminStatus(): Promise<AdminStatus> {
   try {
-    const supabase = createSupabaseServerClient();
+    const supabase = client();
     const { data, error } = await supabase.rpc("is_app_admin");
 
     if (error) {
@@ -637,7 +637,7 @@ export async function isAdmin(): Promise<boolean> {
  */
 export async function getAccounts(): Promise<AdminAccount[]> {
   try {
-    const supabase = createSupabaseServerClient();
+    const supabase = client();
     const { data, error } = await supabase.rpc("admin_list_users");
     if (error || !data) return [];
 

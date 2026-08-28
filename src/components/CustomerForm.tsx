@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useFormState } from "react-dom";
 import { ConfirmSubmit, SubmitButton } from "@/components/forms";
+import { ActionForm } from "@/components/ActionForm";
 import { ErrorNote, Field } from "@/components/ui";
-import { deleteCustomer, saveCustomer } from "@/app/actions/customers";
+import { deleteCustomer, saveCustomer } from "@/lib/mutations";
 import { IDLE } from "@/lib/action-state";
 import type { Customer } from "@/lib/types";
 
@@ -23,11 +23,10 @@ export function CustomerForm({
   customer?: Customer;
   jobCount?: number;
 }) {
-  const [state, formAction] = useFormState(saveCustomer, IDLE);
 
   return (
     <div className="space-y-4">
-      <form action={formAction} className="card space-y-5 p-5">
+      <ActionForm action={(fd) => saveCustomer(IDLE, fd)} className="card space-y-5 p-5">
         {customer && <input type="hidden" name="id" value={customer.id} />}
 
         <Field label="Name" htmlFor="name">
@@ -121,7 +120,6 @@ export function CustomerForm({
           </Field>
         </div>
 
-        {state.error && <ErrorNote>{state.error}</ErrorNote>}
 
         <div className="flex flex-wrap gap-2">
           <SubmitButton>
@@ -131,10 +129,10 @@ export function CustomerForm({
             Cancel
           </Link>
         </div>
-      </form>
+      </ActionForm>
 
       {customer && (
-        <form action={deleteCustomer} className="flex justify-end">
+        <ActionForm action={deleteCustomer} className="flex justify-end">
           <input type="hidden" name="id" value={customer.id} />
           <ConfirmSubmit
             pendingLabel="Deleting…"
@@ -146,7 +144,7 @@ export function CustomerForm({
           >
             Delete customer
           </ConfirmSubmit>
-        </form>
+        </ActionForm>
       )}
     </div>
   );

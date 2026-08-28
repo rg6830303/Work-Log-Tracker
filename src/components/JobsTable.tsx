@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { setJobPaid } from "@/app/actions/jobs";
+import { setJobPaid } from "@/lib/mutations";
 import { SubmitButton } from "@/components/forms";
+import { ActionForm } from "@/components/ActionForm";
 import { PaidChip } from "@/components/ui";
 import { CheckIcon, MapPinIcon, UndoIcon } from "@/components/icons";
 import { ageLabel, daysBetween, formatDate, todayISO } from "@/lib/dates";
@@ -88,7 +89,7 @@ export function JobsTable({
                   {showCustomer && (
                     <td className="px-3 py-3">
                       <Link
-                        href={`/customers/${job.customer_id}`}
+                        href={`/customers/view/?id=${job.customer_id}`}
                         className="font-semibold hover:underline"
                       >
                         {job.customer?.name ?? "Unknown"}
@@ -120,7 +121,7 @@ export function JobsTable({
                   <td className="px-3 py-3">
                     <div className="flex items-center justify-end gap-1.5">
                       <PaidToggle job={job} />
-                      <Link href={`/jobs/${job.id}`} className="btn btn-sm">
+                      <Link href={`/jobs/edit/?id=${job.id}`} className="btn btn-sm">
                         Edit
                       </Link>
                     </div>
@@ -154,7 +155,7 @@ export function JobsTable({
                 <div className="min-w-0">
                   {showCustomer && (
                     <Link
-                      href={`/customers/${job.customer_id}`}
+                      href={`/customers/view/?id=${job.customer_id}`}
                       className="block truncate font-semibold"
                     >
                       {job.customer?.name ?? "Unknown"}
@@ -192,7 +193,7 @@ export function JobsTable({
 
               <div className="mt-3 flex items-center gap-2">
                 <PaidToggle job={job} full />
-                <Link href={`/jobs/${job.id}`} className="btn btn-sm flex-1">
+                <Link href={`/jobs/edit/?id=${job.id}`} className="btn btn-sm flex-1">
                   Edit
                 </Link>
               </div>
@@ -206,7 +207,7 @@ export function JobsTable({
 
 function PaidToggle({ job, full = false }: { job: JobWithCustomer; full?: boolean }) {
   return (
-    <form action={setJobPaid} className={full ? "flex-1" : undefined}>
+    <ActionForm action={setJobPaid} className={full ? "flex-1" : undefined}>
       <input type="hidden" name="id" value={job.id} />
       <input type="hidden" name="paid" value={job.paid ? "false" : "true"} />
       <SubmitButton
@@ -226,7 +227,7 @@ function PaidToggle({ job, full = false }: { job: JobWithCustomer; full?: boolea
           </>
         )}
       </SubmitButton>
-    </form>
+    </ActionForm>
   );
 }
 

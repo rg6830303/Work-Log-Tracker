@@ -1,20 +1,33 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useData } from "@/lib/use-data";
+import { useSearchParams } from "next/navigation";
 import { JobForm } from "@/components/JobForm";
 import { PageHeader } from "@/components/ui";
 import { getCustomers, getSettings } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Log a job" };
-export const dynamic = "force-dynamic";
 
-export default async function NewJobPage({
-  searchParams,
-}: {
-  searchParams: { customer?: string; saved?: string };
-}) {
-  const [customers, settings] = await Promise.all([
+export default function NewJobPage() {
+  const searchParams = useSearchParams();
+  const LOADED = useData(async () => {
+    const [customers, settings] = await Promise.all([
     getCustomers(),
     getSettings(),
-  ]);
+    ]);
+    return { customers, settings };
+  }, [searchParams.toString()]);
+
+  if (!LOADED.data) {
+    return (
+      <div className="space-y-4">
+        <div className="skeleton h-9 w-56" />
+        <div className="skeleton h-24 w-full" />
+        <div className="skeleton h-64 w-full" />
+      </div>
+    );
+  }
+
+  const { customers, settings } = LOADED.data;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -23,7 +36,7 @@ export default async function NewJobPage({
         subtitle="Date, customer, hours, money. The totals take care of themselves."
       />
 
-      {searchParams.saved === "1" && (
+      {searchParams.get("saved") === "1" && (
         <p
           className="mb-4 rounded-lg px-3 py-2 text-sm font-medium"
           style={{
@@ -37,7 +50,7 @@ export default async function NewJobPage({
 
       <JobForm
         customers={customers}
-        defaultCustomerId={searchParams.customer}
+        defaultCustomerId={searchParams.get("customer") ?? undefined}
         settings={settings}
       />
     </div>

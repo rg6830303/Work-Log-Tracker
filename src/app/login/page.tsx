@@ -1,16 +1,13 @@
+"use client";
+
 import { Suspense } from "react";
-import type { Metadata } from "next";
 import { LoginForm } from "@/components/LoginForm";
 import { SetupNotice } from "@/components/SetupNotice";
-import { SetupBanner } from "@/components/SetupBanner";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ClockIcon, MoneyIcon, ChartIcon } from "@/components/icons";
-import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
-import { getSetupStatus, supabaseProjectRef } from "@/lib/setup-status";
+import { isConfigured } from "@/lib/supabase/browser";
 import { delay } from "@/lib/motion";
 
-export const metadata: Metadata = { title: "Sign in" };
-export const dynamic = "force-dynamic";
 
 const HIGHLIGHTS = [
   {
@@ -30,12 +27,8 @@ const HIGHLIGHTS = [
   },
 ];
 
-export default async function LoginPage() {
-  if (!isSupabaseConfigured) return <SetupNotice />;
-
-  // Ask the database whether it is actually set up, so a failed sign-in
-  // can be explained rather than just reported.
-  const status = await getSetupStatus();
+export default function LoginPage() {
+  if (!isConfigured) return <SetupNotice />;
 
   return (
     <main className="relative min-h-screen overflow-hidden">
@@ -132,8 +125,7 @@ export default async function LoginPage() {
               <ThemeToggle />
             </div>
 
-            <SetupBanner status={status} projectRef={supabaseProjectRef()} />
-
+            {/* useSearchParams needs a boundary to prerender against. */}
             <Suspense
               fallback={
                 <div className="space-y-4">
@@ -143,10 +135,7 @@ export default async function LoginPage() {
                 </div>
               }
             >
-              <LoginForm
-                supabaseUrl={SUPABASE_URL}
-                supabaseAnonKey={SUPABASE_ANON_KEY}
-              />
+              <LoginForm />
             </Suspense>
           </div>
 

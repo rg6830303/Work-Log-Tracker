@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { useFormState } from "react-dom";
 import { ConfirmSubmit, SubmitButton } from "@/components/forms";
+import { ActionForm } from "@/components/ActionForm";
 import { ErrorNote, Field } from "@/components/ui";
-import { createJob, deleteJob, updateJob } from "@/app/actions/jobs";
+import { createJob, deleteJob, updateJob } from "@/lib/mutations";
 import { IDLE } from "@/lib/action-state";
 import { parseHoursInput, parseMoneyInput } from "@/lib/parse";
 import { money } from "@/lib/format";
@@ -24,7 +24,6 @@ export function JobForm({
   settings: Settings;
 }) {
   const isEdit = Boolean(job);
-  const [state, formAction] = useFormState(isEdit ? updateJob : createJob, IDLE);
 
   /**
    * Mirrors the server rule: a required field only binds on a new job, or
@@ -67,7 +66,7 @@ export function JobForm({
 
   return (
     <div className="space-y-4">
-      <form action={formAction} className="card space-y-5 p-5">
+      <ActionForm action={(fd) => (isEdit ? updateJob : createJob)(IDLE, fd)} className="card space-y-5 p-5">
         {isEdit && <input type="hidden" name="id" value={job!.id} />}
         {matchedCustomer && (
           <input type="hidden" name="customer_id" value={matchedCustomer.id} />
@@ -259,7 +258,6 @@ export function JobForm({
           )}
         </div>
 
-        {state.error && <ErrorNote>{state.error}</ErrorNote>}
 
         <div className="flex flex-wrap items-center gap-2">
           <SubmitButton>{isEdit ? "Save changes" : "Save job"}</SubmitButton>
@@ -277,10 +275,10 @@ export function JobForm({
             Cancel
           </Link>
         </div>
-      </form>
+      </ActionForm>
 
       {isEdit && (
-        <form action={deleteJob} className="flex justify-end">
+        <ActionForm action={deleteJob} className="flex justify-end">
           <input type="hidden" name="id" value={job!.id} />
           <ConfirmSubmit
             message="Delete this job for good? This cannot be undone."
@@ -288,7 +286,7 @@ export function JobForm({
           >
             Delete job
           </ConfirmSubmit>
-        </form>
+        </ActionForm>
       )}
     </div>
   );

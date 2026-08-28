@@ -1,10 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { CameraIcon } from "@/components/icons";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { attachMedia } from "@/app/actions/media";
+import { supabase as client } from "@/lib/supabase/browser";
+import { attachMedia } from "@/lib/mutations";
+import { bumpData } from "@/lib/use-data";
 
 /** Longest edge, in pixels, that a photo is stored at. */
 const MAX_EDGE = 1600;
@@ -70,19 +70,14 @@ function extensionFor(file: File): string {
 }
 
 export function PhotoUploader({
-  supabaseUrl,
-  supabaseAnonKey,
   jobId,
   expenseId,
   label = "Add photos",
 }: {
-  supabaseUrl: string;
-  supabaseAnonKey: string;
   jobId?: string;
   expenseId?: string;
   label?: string;
 }) {
-  const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
@@ -95,7 +90,7 @@ export function PhotoUploader({
     setError(null);
 
     try {
-      const supabase = createSupabaseBrowserClient(supabaseUrl, supabaseAnonKey);
+      const supabase = client();
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -152,7 +147,7 @@ export function PhotoUploader({
         }
       }
 
-      router.refresh();
+      bumpData();
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : "That upload did not work.",

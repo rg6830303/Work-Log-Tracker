@@ -1,19 +1,35 @@
+"use client";
+
+import { useData } from "@/lib/use-data";
 import Link from "next/link";
-import type { Metadata } from "next";
 import { JobsTable } from "@/components/JobsTable";
 import { ConfirmSubmit } from "@/components/forms";
+import { ActionForm } from "@/components/ActionForm";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
-import { settleCustomer } from "@/app/actions/jobs";
+import { settleCustomer } from "@/lib/mutations";
 import { getUnpaidJobs } from "@/lib/queries";
 import { ageLabel, todayISO } from "@/lib/dates";
 import { hoursNumber, money, plural } from "@/lib/format";
 import { agingBuckets, customerBalances, summarize } from "@/lib/stats";
 
-export const metadata: Metadata = { title: "Money owed" };
-export const dynamic = "force-dynamic";
 
-export default async function OwedPage() {
-  const unpaid = await getUnpaidJobs();
+export default function OwedPage() {
+  const LOADED = useData(async () => {
+    const unpaid = await getUnpaidJobs();
+    return { unpaid };
+  }, []);
+
+  if (!LOADED.data) {
+    return (
+      <div className="space-y-4">
+        <div className="skeleton h-9 w-56" />
+        <div className="skeleton h-24 w-full" />
+        <div className="skeleton h-64 w-full" />
+      </div>
+    );
+  }
+
+  const { unpaid } = LOADED.data;
   const totals = summarize(unpaid);
   const debtors = customerBalances(unpaid);
   const aging = agingBuckets(unpaid);
@@ -82,7 +98,7 @@ export default async function OwedPage() {
             >
               <div className="min-w-0">
                 <Link
-                  href={`/customers/${debtor.customerId}`}
+                  href={`/customers/view/?id=${debtor.customerId}`}
                   className="text-lg font-bold tracking-tight hover:underline"
                 >
                   {debtor.name}
@@ -120,7 +136,7 @@ export default async function OwedPage() {
                     {money(debtor.totals.outstanding)}
                   </p>
                 </div>
-                <form action={settleCustomer}>
+                <ActionForm action={settleCustomer}>
                   <input
                     type="hidden"
                     name="customer_id"
@@ -135,7 +151,7 @@ export default async function OwedPage() {
                   >
                     Settle up
                   </ConfirmSubmit>
-                </form>
+                </ActionForm>
               </div>
             </header>
 

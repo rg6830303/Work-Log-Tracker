@@ -1,9 +1,8 @@
-import type { Metadata } from "next";
+"use client";
+
 import { CustomerForm } from "@/components/CustomerForm";
 import { PageHeader } from "@/components/ui";
 
-export const metadata: Metadata = { title: "Add customer" };
-export const dynamic = "force-dynamic";
 
 export default function NewCustomerPage() {
   return (

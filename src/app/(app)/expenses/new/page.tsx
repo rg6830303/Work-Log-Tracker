@@ -1,21 +1,34 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useData } from "@/lib/use-data";
+import { useSearchParams } from "next/navigation";
 import { ExpenseForm } from "@/components/ExpenseForm";
 import { PageHeader } from "@/components/ui";
 import { getCustomers, getJobsInRange, getSettings } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Add expense" };
-export const dynamic = "force-dynamic";
 
-export default async function NewExpensePage({
-  searchParams,
-}: {
-  searchParams: { job?: string; customer?: string; saved?: string };
-}) {
-  const [customers, jobs, settings] = await Promise.all([
+export default function NewExpensePage() {
+  const searchParams = useSearchParams();
+  const LOADED = useData(async () => {
+    const [customers, jobs, settings] = await Promise.all([
     getCustomers(),
     getJobsInRange(),
     getSettings(),
-  ]);
+    ]);
+    return { customers, jobs, settings };
+  }, [searchParams.toString()]);
+
+  if (!LOADED.data) {
+    return (
+      <div className="space-y-4">
+        <div className="skeleton h-9 w-56" />
+        <div className="skeleton h-24 w-full" />
+        <div className="skeleton h-64 w-full" />
+      </div>
+    );
+  }
+
+  const { customers, jobs, settings } = LOADED.data;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -24,7 +37,7 @@ export default async function NewExpensePage({
         subtitle="Supplies, gas, tools, dump fees — anything the work cost you."
       />
 
-      {searchParams.saved === "1" && (
+      {searchParams.get("saved") === "1" && (
         <p
           className="mb-4 rounded-lg px-3 py-2 text-sm font-medium"
           style={{
@@ -40,8 +53,8 @@ export default async function NewExpensePage({
         customers={customers}
         jobs={jobs.slice(0, 200)}
         mileageRate={settings.mileage_rate}
-        defaultJobId={searchParams.job}
-        defaultCustomerId={searchParams.customer}
+        defaultJobId={searchParams.get("job") ?? undefined}
+        defaultCustomerId={searchParams.get("customer") ?? undefined}
       />
     </div>
   );

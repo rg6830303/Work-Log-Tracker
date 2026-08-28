@@ -1,3 +1,7 @@
+"use client";
+
+import { useData } from "@/lib/use-data";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { JobsTable } from "@/components/JobsTable";
 import { EmptyState, PageHeader, SectionTitle, StatCard } from "@/components/ui";
@@ -19,7 +23,6 @@ import {
 } from "@/lib/stats";
 import type { PeriodKey } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
 
 const PERIODS: { key: PeriodKey; label: string; noun: string }[] = [
   { key: "week", label: "This week", noun: "this week" },
@@ -27,26 +30,38 @@ const PERIODS: { key: PeriodKey; label: string; noun: string }[] = [
   { key: "year", label: "This year", noun: "this year" },
 ];
 
-export default async function DashboardPage({
-  searchParams,
-}: {
-  searchParams: { period?: string };
-}) {
+export default function DashboardPage() {
+  const searchParams = useSearchParams();
   const period: PeriodKey = (["week", "month", "year"] as PeriodKey[]).includes(
-    searchParams.period as PeriodKey,
+    searchParams.get("period") as PeriodKey,
   )
-    ? (searchParams.period as PeriodKey)
+    ? (searchParams.get("period") as PeriodKey)
     : "month";
 
   const today = todayISO();
   const from = startOfPeriod(today, period);
   const to = endOfPeriod(today, period);
 
-  const [periodJobs, unpaidJobs, periodExpenses] = await Promise.all([
+  const LOADED = useData(async () => {
+    const [periodJobs, unpaidJobs, periodExpenses] = await Promise.all([
     getJobsInRange(from, to),
     getUnpaidJobs(),
     getExpensesInRange(from, to),
-  ]);
+    ]);
+    return { periodJobs, unpaidJobs, periodExpenses };
+  }, [searchParams.toString()]);
+
+  if (!LOADED.data) {
+    return (
+      <div className="space-y-4">
+        <div className="skeleton h-9 w-56" />
+        <div className="skeleton h-24 w-full" />
+        <div className="skeleton h-64 w-full" />
+      </div>
+    );
+  }
+
+  const { periodJobs, unpaidJobs, periodExpenses } = LOADED.data;
 
   const periodTotals = summarize(periodJobs);
   const periodSpend = summarizeExpenses(periodExpenses);

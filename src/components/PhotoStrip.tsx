@@ -1,5 +1,8 @@
-import { deleteMedia } from "@/app/actions/media";
+"use client";
+
+import { deleteMedia } from "@/lib/mutations";
 import { ConfirmSubmit } from "@/components/forms";
+import { ActionForm } from "@/components/ActionForm";
 import { CameraIcon } from "@/components/icons";
 import { stagger } from "@/lib/motion";
 import type { MediaWithUrl } from "@/lib/types";
@@ -68,7 +71,7 @@ export function PhotoStrip({ media }: { media: MediaWithUrl[] }) {
               </p>
             )}
 
-            <form
+            <ActionForm
               action={deleteMedia}
               className="absolute right-1.5 top-1.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
             >
@@ -80,7 +83,7 @@ export function PhotoStrip({ media }: { media: MediaWithUrl[] }) {
               >
                 Delete
               </ConfirmSubmit>
-            </form>
+            </ActionForm>
           </li>
         );
       })}

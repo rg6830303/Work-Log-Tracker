@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { setExpenseReimbursed } from "@/app/actions/expenses";
+import { setExpenseReimbursed } from "@/lib/mutations";
 import { SubmitButton } from "@/components/forms";
+import { ActionForm } from "@/components/ActionForm";
 import { formatDate } from "@/lib/dates";
 import { money } from "@/lib/format";
 import { stagger } from "@/lib/motion";
@@ -40,7 +41,7 @@ export function ExpensesTable({
                 >
                   <td className="nums px-3 py-3 font-medium">
                     <Link
-                      href={`/expenses/${expense.id}`}
+                      href={`/expenses/edit/?id=${expense.id}`}
                       className="hover:underline"
                     >
                       {formatDate(expense.expense_date)}
@@ -69,7 +70,7 @@ export function ExpensesTable({
                   <td className="px-3 py-3 text-xs">
                     {expense.job ? (
                       <Link
-                        href={`/jobs/${expense.job.id}`}
+                        href={`/jobs/edit/?id=${expense.job.id}`}
                         className="link block truncate"
                       >
                         Job {formatDate(expense.job.job_date)}
@@ -77,7 +78,7 @@ export function ExpensesTable({
                     ) : null}
                     {expense.customer ? (
                       <Link
-                        href={`/customers/${expense.customer.id}`}
+                        href={`/customers/view/?id=${expense.customer.id}`}
                         className="link block truncate"
                       >
                         {expense.customer.name}
@@ -132,7 +133,7 @@ export function ExpensesTable({
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <Link
-                    href={`/expenses/${expense.id}`}
+                    href={`/expenses/edit/?id=${expense.id}`}
                     className="block truncate font-semibold"
                   >
                     {expense.vendor ?? info.label}
@@ -183,7 +184,7 @@ function ReimburseToggle({
   full?: boolean;
 }) {
   return (
-    <form action={setExpenseReimbursed} className={full ? "w-full" : undefined}>
+    <ActionForm action={setExpenseReimbursed} className={full ? "w-full" : undefined}>
       <input type="hidden" name="id" value={expense.id} />
       <input
         type="hidden"
@@ -203,6 +204,6 @@ function ReimburseToggle({
       >
         {expense.reimbursed ? "Paid back" : "Mark repaid"}
       </SubmitButton>
-    </form>
+    </ActionForm>
   );
 }

@@ -1,5 +1,8 @@
+"use client";
+
+import { useData } from "@/lib/use-data";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import type { Metadata } from "next";
 import { ExpensesTable } from "@/components/ExpensesTable";
 import { EmptyState, PageHeader, Pagination, StatCard } from "@/components/ui";
 import { PlusIcon, SearchIcon } from "@/components/icons";
@@ -12,8 +15,6 @@ import { money, plural } from "@/lib/format";
 import { EXPENSE_GROUPS, categoriesInGroup } from "@/lib/tax";
 import type { ExpenseFilters } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Expenses" };
-export const dynamic = "force-dynamic";
 
 const RANGES = [
   { value: "", label: "All time" },
@@ -43,16 +44,30 @@ function expensesHref(
   return query ? `/expenses?${query}` : "/expenses";
 }
 
-export default async function ExpensesPage({
-  searchParams,
-}: {
-  searchParams: Record<string, string | string[] | undefined>;
-}) {
-  const filters = parseExpenseFilters(searchParams);
-  const [result, customers] = await Promise.all([
+export default function ExpensesPage() {
+  const searchParams = useSearchParams();
+  const paramsObject = Object.fromEntries(searchParams.entries());
+  const rowId = searchParams.get("id") ?? "";
+  const filters = parseExpenseFilters(paramsObject);
+  const LOADED = useData(async () => {
+    const [result, customers] = await Promise.all([
     getExpenses(filters),
     getCustomers(),
-  ]);
+    ]);
+    return { result, customers };
+  }, [searchParams.toString()]);
+
+  if (!LOADED.data) {
+    return (
+      <div className="space-y-4">
+        <div className="skeleton h-9 w-56" />
+        <div className="skeleton h-24 w-full" />
+        <div className="skeleton h-64 w-full" />
+      </div>
+    );
+  }
+
+  const { result, customers } = LOADED.data;
   const { expenses, totals, matched, page, pageCount, capped } = result;
 
   return (

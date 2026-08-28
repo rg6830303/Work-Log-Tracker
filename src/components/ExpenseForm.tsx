@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { useFormState } from "react-dom";
 import { ConfirmSubmit, SubmitButton } from "@/components/forms";
+import { ActionForm } from "@/components/ActionForm";
 import { ErrorNote, Field } from "@/components/ui";
 import {
   createExpense,
   deleteExpense,
   updateExpense,
-} from "@/app/actions/expenses";
+} from "@/lib/mutations";
 import { IDLE } from "@/lib/action-state";
 import { parseMoneyInput } from "@/lib/parse";
 import { money } from "@/lib/format";
@@ -43,10 +43,6 @@ export function ExpenseForm({
   defaultCustomerId?: string;
 }) {
   const isEdit = Boolean(expense);
-  const [state, formAction] = useFormState(
-    isEdit ? updateExpense : createExpense,
-    IDLE,
-  );
 
   const [category, setCategory] = useState<ExpenseCategory>(
     expense?.category ?? "materials",
@@ -80,7 +76,7 @@ export function ExpenseForm({
 
   return (
     <div className="space-y-4">
-      <form action={formAction} className="card space-y-5 p-5">
+      <ActionForm action={(fd) => (isEdit ? updateExpense : createExpense)(IDLE, fd)} className="card space-y-5 p-5">
         {isEdit && <input type="hidden" name="id" value={expense!.id} />}
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -288,7 +284,6 @@ export function ExpenseForm({
           Goes on Schedule C, line {info.line} — {info.lineLabel}.
         </p>
 
-        {state.error && <ErrorNote>{state.error}</ErrorNote>}
 
         <div className="flex flex-wrap items-center gap-2">
           <SubmitButton>
@@ -308,10 +303,10 @@ export function ExpenseForm({
             Cancel
           </Link>
         </div>
-      </form>
+      </ActionForm>
 
       {isEdit && (
-        <form action={deleteExpense} className="flex justify-end">
+        <ActionForm action={deleteExpense} className="flex justify-end">
           <input type="hidden" name="id" value={expense!.id} />
           <ConfirmSubmit
             message="Delete this expense for good? This cannot be undone."
@@ -319,7 +314,7 @@ export function ExpenseForm({
           >
             Delete expense
           </ConfirmSubmit>
-        </form>
+        </ActionForm>
       )}
     </div>
   );

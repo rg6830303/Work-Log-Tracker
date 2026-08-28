@@ -1,32 +1,47 @@
+"use client";
+
 import Link from "next/link";
-import type { Metadata } from "next";
 import { SettingsForm } from "@/components/SettingsForm";
 import { ConfirmSubmit } from "@/components/forms";
+import { ActionForm } from "@/components/ActionForm";
 import { PageHeader } from "@/components/ui";
 import { ShieldIcon, TrashIcon, WarningIcon } from "@/components/icons";
-import { sweepNow } from "@/app/actions/settings";
+import { sweepNow } from "@/lib/mutations";
 import {
   getAdminStatus,
   getArchiveCandidates,
   getArchivedCustomers,
   getSettings,
 } from "@/lib/queries";
-import { getCurrentUser } from "@/lib/supabase/server";
+import { useSession } from "@/lib/use-session";
+import { useData } from "@/lib/use-data";
 import { formatDate } from "@/lib/dates";
 import { plural } from "@/lib/format";
 
-export const metadata: Metadata = { title: "Settings" };
-export const dynamic = "force-dynamic";
+export default function SettingsPage() {
+  const { user } = useSession();
 
-export default async function SettingsPage() {
-  const user = await getCurrentUser();
-  const [settings, archived, adminStatus] = await Promise.all([
-    getSettings(),
-    getArchivedCustomers(),
-    getAdminStatus(),
-  ]);
+  const loaded = useData(async () => {
+    const [settings, archived, adminStatus] = await Promise.all([
+      getSettings(),
+      getArchivedCustomers(),
+      getAdminStatus(),
+    ]);
+    const candidates = user ? await getArchiveCandidates(user.id) : [];
+    return { settings, archived, adminStatus, candidates };
+  }, [user?.id]);
 
-  const candidates = user ? await getArchiveCandidates(user.id) : [];
+  if (!loaded.data) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <div className="skeleton h-10 w-40" />
+        <div className="skeleton h-64 w-full" />
+        <div className="skeleton h-40 w-full" />
+      </div>
+    );
+  }
+
+  const { settings, archived, adminStatus, candidates } = loaded.data;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -70,7 +85,7 @@ export default async function SettingsPage() {
                   className="flex flex-wrap items-center justify-between gap-2 py-2.5"
                 >
                   <Link
-                    href={`/customers/${candidate.id}`}
+                    href={`/customers/view/?id=${candidate.id}`}
                     className="font-semibold hover:underline"
                   >
                     {candidate.name}
@@ -85,7 +100,7 @@ export default async function SettingsPage() {
               ))}
             </ul>
 
-            <form action={sweepNow} className="mt-4 flex justify-end">
+            <ActionForm action={sweepNow} className="mt-4 flex justify-end">
               <ConfirmSubmit
                 className="btn"
                 pendingLabel="Tidying…"
@@ -93,7 +108,7 @@ export default async function SettingsPage() {
               >
                 Tidy up now
               </ConfirmSubmit>
-            </form>
+            </ActionForm>
           </>
         )}
       </section>
